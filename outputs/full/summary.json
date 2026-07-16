@@ -1,0 +1,94 @@
+{
+  "automatic_claim_1": {
+    "claim": "In zero-temperature regime, hardmax limit of self-attention dynamics can be viewed as Frank-Wolfe step on quadratic objective over convex hull of tokens.",
+    "identity_configurations": 72,
+    "identity_leader_mismatches": 0,
+    "maximum_identity_residual": 0.0,
+    "maximum_value_to_bound_ratio": 0.062026210446065724,
+    "rate_inequalities_checked": 57600,
+    "rate_runs": 40,
+    "rate_runs_passing": 40,
+    "verdict": "VERIFIED within the paper's symmetric negative-semidefinite assumptions"
+  },
+  "automatic_claim_2": {
+    "cell_voronoi_mismatches": 0,
+    "claim": "When key-query matrix is positive semidefinite, extending hardmax rule induces Voronoi structure where tokens converge with exponential rate under bounded step size.",
+    "constant_runs_with_no_cell_changes": 12,
+    "constant_schedule_runs": 12,
+    "geometries": 4,
+    "maximum_constant_slope_error": 3.159568705113358e-06,
+    "maximum_polarization_residual": 2.6645352591003757e-15,
+    "maximum_superexponential_slope_error": 6.886685471885201e-09,
+    "source_wording_note": "The theorem formula gives product(1-gamma_t) and says at least exponential; super-exponential follows for allowed schedules such as gamma_t=1-exp(-a(t+1)), not for every bounded schedule.",
+    "superexponential_runs_with_no_cell_changes": 8,
+    "superexponential_schedule_runs": 8,
+    "verdict": "VERIFIED for positive-definite B and strict-cell equal-B-norm polytopes",
+    "voronoi_points_tested": 1600
+  },
+  "automatic_claim_3": {
+    "claim": "For finite \u03b2, dynamic metastability occurs where interior tokens reach near-vertex configurations in constant steps and remain trapped for exponentially long times.",
+    "deterministic_collapse_rows": 36,
+    "deterministic_collapse_rows_completed": 36,
+    "direct_chain_checks": 6,
+    "early_phase_config_seed_rows": 84,
+    "gamma_epsilon_grid_rows": 340,
+    "maximum_90pct_theorem_horizon_on_geometric_grid": 83235378.51890115,
+    "maximum_direct_to_exact_median_ratio_error": 0.11931818181818177,
+    "mean_high_beta_success_fraction": 0.9781901041666666,
+    "minimum_high_beta_success_fraction": 0.921875,
+    "regular_3_log_median_vs_beta": {
+      "intercept": -2.605429903681406,
+      "r_squared": 0.9996592147692571,
+      "slope": 1.4580872501541284
+    },
+    "regular_4_log_median_vs_beta": {
+      "intercept": -2.9352421980694956,
+      "r_squared": 0.9992088835626255,
+      "slope": 0.9762769760950102
+    },
+    "residence_samples": 417792,
+    "stochastic_collapse_rows": 56,
+    "stochastic_collapse_rows_completed": 56,
+    "theorem_bound_rows_meeting_epsilon_gamma_geometry": 60,
+    "verdict": "VERIFIED in theorem-compatible regular-polytope scope using the stochastic SA_P chain"
+  },
+  "live_claim_3_ode": {
+    "continuity_checks": 20,
+    "continuity_target_changes": 0,
+    "geometries": 4,
+    "maximum_continuity_ratio_error": 5.909312483787232e-09,
+    "minimum_euler_fit_r_squared": 0.9999844939323261,
+    "minimum_euler_order": 1.0105562123958627,
+    "tie_boundary_selector_separation": 1.7293294335267746,
+    "verdict": "SUPPORTED numerically under the theorem's strict-cell assumptions; finite numerics do not prove uniqueness"
+  },
+  "live_claim_5_genericity_and_shrinkage": {
+    "generic_trials": 32,
+    "generic_trials_all_unique": 32,
+    "out_of_range_gamma_checks": 2,
+    "out_of_range_gamma_hull_failures": 2,
+    "valid_gamma_hull_checks": 3,
+    "valid_gamma_hull_checks_passing": 3,
+    "verdict": "VERIFIED with explicit excluded-boundary failures"
+  },
+  "overall": {
+    "automatic_claims_verified": 3,
+    "go_no_go": "GO",
+    "live_claims_supported_or_verified": 5,
+    "scope": "theorem assumptions and explicit finite experiment grids only"
+  },
+  "paper": {
+    "arxiv_id": "2508.09628",
+    "official_code_commit": "2107c4b5bae6614478150aba915252674bc796de",
+    "openreview_id": "zrn7rRuvhW",
+    "title": "Attention's forward pass and Frank-Wolfe"
+  },
+  "protocol": {
+    "automatic_claims": 3,
+    "compute": "local CPU only",
+    "gpu_used": false,
+    "live_claims": 5,
+    "paid_api_used": false,
+    "wall_seconds": 28.689999313792214
+  }
+}

@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "title": "Repro - Attention's Forward Pass and Frank-Wolfe",
+  "emoji": "🎯",
+  "space_id": "DineshAI/zrn7rRuvhW",
+  "paper": {
+    "arxiv_id": "2508.09628",
+    "openreview_id": "zrn7rRuvhW"
+  },
+  "tags": [
+    "icml2026-repro",
+    "paper-zrn7rRuvhW"
+  ],
+  "updated_at": "2026-07-16T15:18:27+00:00",
+  "root": {
+    "slug": "index",
+    "title": "Repro - Attention's Forward Pass and Frank-Wolfe",
+    "file": "pages/index.md",
+    "children": [
+      {
+        "slug": "full-reproduction",
+        "title": "Full reproduction",
+        "file": "pages/full-reproduction/page.md",
+        "children": []
+      },
+      {
+        "slug": "negative-controls",
+        "title": "Negative controls",
+        "file": "pages/negative-controls/page.md",
+        "children": []
+      },
+      {
+        "slug": "artifact-bundle",
+        "title": "Artifact bundle",
+        "file": "pages/artifact-bundle/page.md",
+        "children": []
+      },
+      {
+        "slug": "attention-frank-wolfe-repro",
+        "title": "attention-frank-wolfe-repro",
+        "file": "pages/attention-frank-wolfe-repro/page.md",
+        "children": []
+      },
+      {
+        "slug": "00-claim-scorecard",
+        "title": "00 Claim scorecard",
+        "file": "pages/00-claim-scorecard/page.md",
+        "children": []
+      },
+      {
+        "slug": "claim-1-hardmax-frank-wolfe",
+        "title": "Claim 1 - hardmax Frank-Wolfe",
+        "file": "pages/claim-1-hardmax-frank-wolfe/page.md",
+        "children": []
+      },
+      {
+        "slug": "claim-2-voronoi-convergence",
+        "title": "Claim 2 - Voronoi convergence",
+        "file": "pages/claim-2-voronoi-convergence/page.md",
+        "children": []
+      },
+      {
+        "slug": "claim-3-finite-beta-metastability",
+        "title": "Claim 3 - finite beta metastability",
+        "file": "pages/claim-3-finite-beta-metastability/page.md",
+        "children": []
+      },
+      {
+        "slug": "methods",
+        "title": "Methods",
+        "file": "pages/methods/page.md",
+        "children": []
+      },
+      {
+        "slug": "conclusion",
+        "title": "Conclusion",
+        "file": "pages/conclusion/page.md",
+        "children": []
+      }
+    ]
+  },
+  "agent_view_tokens": 2101,
+  "revision": "1784215107484128230"
+}

@@ -1,0 +1,11 @@
+case,gamma,assumptions_satisfied,inside_original_hull,minimum_coordinate,maximum_coordinate,leaders,argmax_cardinality,score_gap
+convex_hull_step_range,0.1,True,True,-0.8,0.8,"[1, 0]",,
+convex_hull_step_range,0.5,True,True,0.0,0.0,"[1, 0]",,
+convex_hull_step_range,0.9,True,True,-0.8,0.8,"[1, 0]",,
+convex_hull_step_range,-0.1,False,False,-1.2000000000000002,1.2000000000000002,"[1, 0]",,
+convex_hull_step_range,1.1,False,False,-1.2000000000000002,1.2000000000000002,"[1, 0]",,
+constructed_cell_boundary_tie,,False,True,,,"[0, 1, 2, 3, 4]",5,0.0
+tie_perturbation,,True,True,-1e-08,0.0,2,1,9.999999999999999e-09
+tie_perturbation,,True,True,-1e-10,0.0,2,1,9.999999999999999e-11
+tie_perturbation,,True,True,1e-10,0.0,0,1,1e-10
+tie_perturbation,,True,True,1e-08,0.0,0,1,1e-08

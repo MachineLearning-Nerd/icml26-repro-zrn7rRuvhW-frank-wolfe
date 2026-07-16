@@ -1,0 +1,7 @@
+case,selector_vertex,assumptions_satisfied,final_time,endpoint_x,endpoint_y,reason,endpoint_separation,predicted_separation,input_separation
+boundary_argmax_selector,0,False,2.0,0.8646647167633873,0.0,origin lies on every cell boundary; set-valued argmax,,,
+boundary_argmax_selector,2,False,2.0,-0.8646647167633873,1.058908877719935e-16,origin lies on every cell boundary; set-valued argmax,,,
+boundary_solution_separation,0 versus 2,False,2.0,,,excluded boundary data permit different selector trajectories,1.7293294335267746,1.7293294335267746,
+boundary_perturbation_discontinuity,sign-selected,True,2.0,,,"each perturbed datum is well-posed, but the excluded boundary is discontinuous",1.7293294362334803,,2e-08
+boundary_perturbation_discontinuity,sign-selected,True,2.0,,,"each perturbed datum is well-posed, but the excluded boundary is discontinuous",1.729329704197341,,2e-06
+boundary_perturbation_discontinuity,sign-selected,True,2.0,,,"each perturbed datum is well-posed, but the excluded boundary is discontinuous",1.729356500583422,,0.0002

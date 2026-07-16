@@ -1,0 +1,20 @@
+{
+  "arxiv_id": "2508.09628",
+  "automatic_claims": [
+    "In zero-temperature regime, hardmax limit of self-attention dynamics can be viewed as Frank-Wolfe step on quadratic objective over convex hull of tokens.",
+    "When key-query matrix is positive semidefinite, extending hardmax rule induces Voronoi structure where tokens converge with exponential rate under bounded step size.",
+    "For finite \u03b2, dynamic metastability occurs where interior tokens reach near-vertex configurations in constant steps and remain trapped for exponentially long times."
+  ],
+  "live_claims": [
+    "In the zero-temperature (hardmax) limit of self-attention dynamics with negative-definite key-query interaction, token updates coincide with a Frank-Wolfe step on a quadratic objective over the convex hull of the tokens, and Theorem 3.1 gives a linear convergence rate bound J^t(x_i^{t+1}) \u2264 (2/(t+1))\u00b7\u03bb_max(B_0)\u00b7diam(K^0)^2 (Section 3, Theorem 3.1).",
+    "When the key-query matrix is positive definite, Theorem 4.2 shows super-exponential convergence of tokens to vertices, and Proposition 4.5 shows the induced cell structure coincides with B-norm Voronoi cells when vertices have equal norm (Section 4, Theorem 4.2, Proposition 4.5).",
+    "Theorem 4.8 establishes well-posedness of the singular ODE limit governing the hardmax dynamics (Section 4, Theorem 4.8, Equation 4.4).",
+    "At finite inverse temperature \u03b2, Theorem 5.2 shows interior particles reach near-vertex configurations in O(1) steps with high probability, while Theorem 5.4 shows these metastable configurations persist for exponentially long times (on the order of e^\u03b2 steps) before eventual collapse to a single cluster (Section 5, Theorem 5.2, Theorem 5.4).",
+    "Lemma 2.1 shows the argmax operation generically produces a singleton, and Lemma 2.2 shows the convex hull of tokens shrinks under step sizes \u03b3^t \u2208 (0,1), underpinning the Frank-Wolfe reformulation of hardmax attention (Section 2, Lemma 2.1, Lemma 2.2)."
+  ],
+  "openreview_id": "zrn7rRuvhW",
+  "tags": [
+    "icml2026-repro",
+    "paper-zrn7rRuvhW"
+  ]
+}

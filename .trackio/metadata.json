@@ -1,0 +1,86 @@
+{
+  "space_id": "DineshAI/zrn7rRuvhW",
+  "emoji": "🎯",
+  "created_at": "2026-07-16T15:15:36+00:00",
+  "title": "Repro - Attention's Forward Pass and Frank-Wolfe",
+  "paper": {
+    "arxiv_id": "2508.09628",
+    "openreview_id": "zrn7rRuvhW"
+  },
+  "tags": [
+    "icml2026-repro",
+    "paper-zrn7rRuvhW"
+  ],
+  "private": false,
+  "last_page": "conclusion",
+  "local_path_artifacts": [
+    {
+      "path": "outputs/full/positive_trajectories.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/positive_trajectories.csv",
+      "size": 62534,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/finite_beta_gamma_epsilon_grid.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/finite_beta_gamma_epsilon_grid.csv",
+      "size": 41236,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/finite_beta_collapse.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/finite_beta_collapse.csv",
+      "size": 10568,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/finite_beta_early_phase.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/finite_beta_early_phase.csv",
+      "size": 10176,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/metastability_bound_grid.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/metastability_bound_grid.csv",
+      "size": 9906,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/finite_beta_residence.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/finite_beta_residence.csv",
+      "size": 9331,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/ode_wellposedness_checks.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/ode_wellposedness_checks.csv",
+      "size": 4725,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/negative_fw_rate_bounds.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/negative_fw_rate_bounds.csv",
+      "size": 3753,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/hardmax_fw_identity.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/hardmax_fw_identity.csv",
+      "size": 3667,
+      "artifact_type": "dataset"
+    },
+    {
+      "path": "outputs/full/positive_dynamics.csv",
+      "abs_path": "/home/dineshai/Drives/Code/AllCode/ReproduceICML/papers/icml26-repro-zrn7rRuvhW-frank-wolfe/outputs/full/positive_dynamics.csv",
+      "size": 3544,
+      "artifact_type": "dataset"
+    }
+  ],
+  "local_dashboards": {
+    "attention-frank-wolfe-repro": null
+  },
+  "local_artifacts": [
+    "attention-frank-wolfe-repro/repro-bundle:v0"
+  ],
+  "autosync": true,
+  "artifacts_bucket": "DineshAI/zrn7rRuvhW-artifacts"
+}

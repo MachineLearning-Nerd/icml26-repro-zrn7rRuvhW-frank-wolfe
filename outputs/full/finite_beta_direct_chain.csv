@@ -1,0 +1,7 @@
+geometry,beta,replicates,completed_fraction,direct_median,direct_mean,exact_median,exact_mean,median_ratio_direct_to_exact,steps_run,update
+regular-3,3.0,256,1.0,6.0,7.6953125,6,8.095439941680572,1.0,32,explicit independent categorical SA_P steps
+regular-3,5.0,256,1.0,103.0,154.14453125,105,151.25407196133622,0.9809523809523809,750,explicit independent categorical SA_P steps
+regular-3,7.0,256,1.0,1987.5,2795.1171875,2098,3026.8752496243933,0.9473307912297426,16466,explicit independent categorical SA_P steps
+regular-4,5.0,256,1.0,7.0,9.82421875,7,9.815989543829778,1.0,50,explicit independent categorical SA_P steps
+regular-4,7.0,256,1.0,52.0,69.08984375,48,69.07203293885561,1.0833333333333333,469,explicit independent categorical SA_P steps
+regular-4,9.0,256,1.0,310.0,461.2265625,352,506.9741593669123,0.8806818181818182,2473,explicit independent categorical SA_P steps
