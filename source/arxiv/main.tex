@@ -1,0 +1,2125 @@
+%%%%%	%%%%%	%
+%				%
+%	Preambule	%
+%				%
+%%%%%	%%%%%	%
+
+\documentclass[a4paper,11pt]{article}
+
+%
+% Packages
+%
+
+\usepackage{cmap}
+
+\usepackage[english]{babel}
+
+
+
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8x]{inputenc}
+
+\usepackage{lmodern}
+\usepackage{libertine}
+
+% in the preamble
+\usepackage[nottoc]{tocbibind} % adds Bibliography to the ToC
+
+\usepackage{bbm}
+\usepackage{mathrsfs}
+\usepackage{amssymb}
+\usepackage{amsmath}
+\usepackage{multicol}
+
+\usepackage{amsthm}
+\usepackage{mathtools}
+\usepackage{stmaryrd}
+
+\usepackage{comment}
+\usepackage[font=small,labelfont=bf]{caption}
+
+\usepackage[pdftex, colorlinks=true, bookmarksopen=true, linkcolor=blue, citecolor=blue]{hyperref}
+\usepackage[noabbrev,capitalize,nameinlink]{cleveref}
+
+\Crefname{equation}{}{}
+
+\usepackage{wrapfig}
+\usepackage{upgreek}
+\usepackage{bm}
+\usepackage[scr=boondoxo]{mathalfa}
+
+\usepackage{enumitem}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{assumption}{Assumption}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{claim}{Claim}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{experiment}{Experiment}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{open}{Problem}
+
+\usepackage{authblk}
+\renewcommand\Affilfont{\itshape\small}
+\setlength{\affilsep}{0.0em}
+\setcounter{Maxaffil}{10}
+
+%
+% Command definition
+%
+
+%\usepackage[notcite, notref, color]{showkeys} % Show the keys
+%\renewcommand\showkeyslabelformat[1]{\scalebox{.8}{\normalfont\footnotesize\ttfamily#1}\hspace{-.5em}}
+%\colorlet{labelkey}{magenta!80}
+%\usepackage{refcheck}
+
+\newcommand{\argmax}{\mathop{\mathrm{arg\,max}}\limits}
+\newcommand{\conv}{\mathrm{conv}}
+\newcommand{\supp}{\mathrm{supp}}
+\newcommand{\diam}{\mathrm{diam}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\ip}[2]{\langle #1, #2 \rangle}
+\newcommand{\CC}[2]{\mathcal{C}_{#1}^{#2}}
+\newcommand{\proj}{\mathbf{P}}
+\newcommand{\diff}{\, \mathrm{d}}
+\newcommand{\dist}{\mathrm{dist}}
+\newcommand{\Sp}{\mathbb{S}^{d-1}}
+\newcommand{\Tan}{\mathrm{T}}
+
+\let\originalrho\beta
+\renewcommand{\beta}{\upbeta}
+\renewcommand{\eta}{\upeta}
+
+\renewcommand{\leq}{\leqslant}
+\renewcommand{\geq}{\geqslant}
+
+\newcommand{\nbbg}[1]{ {\text{\bf bg:} \color{cyan}{#1}} }
+\newcommand{\nbdrb}[1]{ {\text{\bf drb:} \color{teal}{#1}} }
+
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\arginf}{arg\,inf}
+
+\newcommand{\bx}{\mathbf{X}}
+\numberwithin{equation}{section}
+
+
+%
+% Meta-data
+%
+
+\title{ Attention's forward pass and Frank-Wolfe }
+
+\author{Albert Alcalde}
+\affil{FAU Erlangen--N\"urnberg}
+
+\author{Borjan Geshkovski}
+\affil{Inria \& Sorbonne Université}
+
+\author{Domènec Ruiz-Balet}
+\affil{Université Paris-Dauphine}
+
+
+\date{ \today }
+
+
+
+
+\interfootnotelinepenalty=10000
+
+%\overfullrule=8pt
+
+
+\begin{document}
+
+
+
+\maketitle
+
+\begin{abstract}
+We study the \emph{hardmax} limit of self-attention dynamics for token embeddings obtained in the zero-temperature ($\beta\to+\infty$) regime, and relate it to the finite-$\beta$ setting. In this limit, the update rule can be viewed as a Frank--Wolfe step for a quadratic objective over the convex hull of the current token embeddings. When the key-query matrix is negative semidefinite, the method linearly contracts all tokens to a single cluster at the origin. When it is positive semidefinite, extending the hardmax rule to the entire convex hull induces a Voronoi diagram: vertices are stationary, interior points remain in their initial cells, and each token moves along a straight line toward its cell’s vertex, yielding (super-)exponential convergence. As a byproduct, we also establish well-posedness of the associated ODE limit in this regime. Returning to the finite-$\beta$ regime, we model self-attention dynamics as a Markov chain and prove \emph{dynamic metastability}: with high probability, interior tokens reach near-vertex configurations in a constant number of steps and remain within a small neighborhood for times that grow exponentially in the inverse temperature $\beta$, before ultimately collapsing to the origin. Thus, the hardmax dynamics accurately approximate the finite-$\beta$ process over exponentially long time horizons.
+\end{abstract}
+
+\paragraph{Keywords} self-attention dynamics; Frank--Wolfe; Voronoi diagram; preconditioning; sparsity; metastability.
+
+
+\setcounter{tocdepth}{2}
+\tableofcontents
+
+\section{Introduction}
+
+
+Since their introduction in the groundbreaking work \cite{vaswani2017attention}, Transformers have been at the center of every major development in large language and foundation models. Various attempts have been made to analyze the inner functioning of these models. Here we focus on the question of signal propagation: given a trained Transformer and an arbitrary prompt, we study how information flows and is transformed across layers to produce the final representation. This follows a line of recent theoretical work that began with interpreting Transformers as interacting particle systems in \cite{lu2019understanding, sander2022sinkformers, geshkovski2023emergence, geshkovski2025mathematical}, and has since been developed extensively in subsequent studies\footnote{and aligns somewhat with empirical observations commonly discussed under the umbrella of "mechanistic interpretability"; see
+\href{https://www.anthropic.com/research/mapping-mind-language-model}
+{\color{blue}{https://www.anthropic.com/research/mapping-mind-language-model}.}}.
+
+This question is not purely theoretical: it is well accepted that a major part of compute in large language models is expended during inference. As such, the a posteriori analysis of trained models offers a way to understand the representations they learn, with the practical aim of reverse-engineering modules of the complete architecture, as to reduce costs. While the multi-layer perceptron (MLP) component has been optimized and parallelized through adaptive mechanisms such as mixture-of-experts \cite{dai2024deepseekmoe}, the attention mechanism remains a significant bottleneck due to its $O(n^2)$ complexity in the number of tokens/context length $n$. In this paper, we investigate whether this computational burden can be mitigated in particular settings of parameters.
+
+
+
+\subsection{Setup}
+
+We consider encoder-only Transformers with a single head and without MLP components. Given a sequence of token embeddings \((x_i^0)_{i\in \llbracket 1, n\rrbracket}\in(\R^d)^n\), the $(t+1)$-th layer of the architecture is given by
+\begin{equation} \label{eq:sa}
+x^{t+1}_i = x_i^t + V^t \sum_{j=1}^n \frac{e^{\beta \langle B^t x_i^t, x^t_j\rangle}}{\displaystyle \sum_{k=1}^n e^{\beta \langle B^t x_i^t, x^t_k\rangle}} x^t_j,
+\end{equation}
+for all \(i \in \llbracket 1, n \rrbracket \coloneqq \{ 1, \dots, n \}\), where \(V^t\) and \(B^t\) are square parameter matrices, and \(\beta > 0\) is fixed. In the literature (\cite{sander2022sinkformers, geshkovski2025mathematical, geshkovski2023emergence}), \eqref{eq:sa} is referred to as the \emph{self-attention} model.
+In practical implementations, the matrix \(B^t\) is typically parameterized as \((Q^t)^\top K^t\), where \(K^t\) and \(Q^t\) are (possibly low-rank) matrices referred to as the \emph{key} and \emph{query} matrices, respectively---in this regard, $V^t$ is called the \emph{value} matrix. We shall therefore call $B^t$ the \emph{key-query matrix}.
+
+
+
+Due to the sign of the eigenvalues of the value matrix \(V^t\), the iteration \eqref{eq:sa} may diverge exponentially to \(\pm\infty\). In practice, tokens are therefore renormalized at each step to lie on the unit sphere for simplicity; this procedure is known as \emph{layer normalization}. 
+Inspired by \cite{geshkovski2023emergence}, we consider a proxy for layer normalization that is easier to analyze, particularly in discrete time:
+\begin{equation*}
+    x^{t+1}_i \leftarrow (\mathsf{R}^t)^{-1} x^{t+1}_i,
+\end{equation*}
+where \(\mathsf{R}^t = I_d + V^t\). Then, the renormalized dynamics read
+\begin{equation} \label{eq:sm-att-norm}
+    x^{t+1}_i = (I_d + V^t)^{-1} x^t_i + (I_d + V^t)^{-1} V^t \sum_{j = 1}^n \frac{e^{\beta \ip{B^t x_i^t}{x^t_j}}}{\displaystyle\sum_{k = 1}^n e^{\beta \ip{B^t x_i^t}{x^t_k}}}x^t_j.
+\end{equation}
+We ought to ensure the invertibility of $I_d + V^t$ for all $t\geq 0$. This is satisfied if $V^t$ is diagonalizable and $-1$ is not one of its eigenvalues (seen as a consequence of Woodbury's matrix formula). Since 
+$$(I_d + V^t)^{-1} + (I_d + V^t)^{-1} V^t = (I_d + V^t)^{-1} (I_d + V^t) = I_d,$$
+we rewrite \cref{eq:sm-att-norm} as
+\begin{equation} \label{eq: rescaled.Tformers}
+    x^{t+1}_i = x^t_i + (I_d + V^t)^{-1} V^t \Bigg( \sum_{j = 1}^n \frac{e^{\beta \ip{B^t x_i^t}{x^t_j}}}{\displaystyle\sum_{k = 1}^n e^{\beta \ip{B^t x_i^t}{x^t_k}}}x^t_j - x_i^t\Bigg).
+\end{equation}
+
+\subsection{Contributions and outline}
+
+The principal objective of the present paper is to study the behavior of token embeddings $x_i^t$---henceforth referred to as \emph{particles}---following the equation obtained by taking the formal singular limit $\beta\to+\infty$ (keeping $d, n$ fixed), and to relate this knowledge to the case $\beta<+\infty$. 
+The limit equation reads
+    \begin{equation}\label{eq: hardmax.dynamics.V}
+        x_i^{t+1} = x_i^t + (I_d+V^t)^{-1}V^t \left(\frac{1}{\#\mathscr{C}_i^t}\sum_{y\in\mathscr{C}_i^t} y-x_i^t\right),
+    \end{equation}
+    where 
+    \begin{equation*}
+        \mathscr{C}_i^t \coloneqq \left\{y\in \{x_j^t\}_{j\in\llbracket 1, n\rrbracket}\colon \langle B^t x_i^t, y\rangle = \max_{z \in \{x^t_j\}_{j\in \llbracket 1, n\rrbracket}}\langle B^t x_i^t, z \rangle\right\}.
+    \end{equation*}
+    We organize the paper as follows.
+
+\begin{itemize}[label=\LARGE\textbullet]
+  \item In {\bf \Cref{sec: derivations}}, 
+  after showing that $\mathscr{C}_i^t$ is generically a singleton, we view \eqref{eq: hardmax.dynamics.V} as a Frank-Wolfe update for a quadratic objective when $B^t$ is symmetric. Recall that in the setup of a convex function $\mathsf{J}:\mathcal{K}\to\R$ on a compact convex set $\mathcal{K}\subset\R^d$, the Frank-Wolfe method \cite{frank1956algorithm}, \cite[Chapter 9]{bach2024learning} with step-size $\gamma^t\in(0, 1)$ minimizes $\mathsf{J}$ by using a linear oracle as 
+    \[
+        z^{t+1} = (1-\gamma^t) z^t + \gamma^t \underset{y \in \mathcal{K}}{\argmin}\ip{\nabla \mathsf{J}(z^t)}{y}.
+    \]
+    We also discuss an interpretation of the matrix multiplier in \eqref{eq: hardmax.dynamics.V} as a pre-conditioner ({\Cref{sec: preconditioner}}), since throughout the subsequent analysis, we will exclusively focus on the case $V^t=h^t I_d$ with $h^t>0$. This yields 
+    \begin{equation} \label{HSA}
+    x^{t+1}_i = x_i^t + \gamma^t \left( \underset{y \in \mathcal{K}^t}{\argmax} \ip{B^t x_i^t}{y} - x_i^t\right) \tag{SA$_{\infty}$}
+    \end{equation} 
+    where $\gamma^t=h^t/(1+h^t)$ and $\mathcal{K}^t\coloneqq\conv\{x_i^t\}_{i\in\llbracket 1, n\rrbracket}$.  
+    
+    \item In {\bf\Cref{sec: B.nsd}}, we focus on $-B^t\succcurlyeq0$ in \eqref{HSA}. We recover and extend results on Frank-Wolfe for convex objectives \cite{frank1956algorithm, jaggi2013revisiting, bach2024learning}, obtaining convergence to a single cluster at the origin with a linear rate ({\it\Cref{thm: fw.cluster}}). 
+
+    \item In {\bf\Cref{sec: B.psd}}, we focus on the case $B^t\equiv B \succcurlyeq 0$, where \eqref{HSA} is a Frank-Wolfe update for a concave objective. Since existing theory only provides coarse bounds on the duality gap, we instead focus on an \emph{ad-hoc} analysis. By extending the definition of $\mathscr{C}_i^t$ to the entire convex hull, we obtain a Voronoi tessellation of cells, under generic assumptions on the vertices. It turns out that the vertices remain stationary over time in this setting, and interior points never leave the cell in which they start. As a result, each particle simply approaches the vertex of its cell along a straight line, leading to convergence with a super-exponential rate ({\it \Cref{thm: exp.fast.polytope}}). As a byproduct of the elementary geometric arguments, we also establish well-posedness for the ordinary differential equation analog of \eqref{HSA} in this setting ({\it \Cref{thm: ode}}), partially resolving an open question from \cite{geshkovski2025mathematical}.
+ 
+    
+    \item In {\bf\Cref{sec: metastability}}, we relate these insights to the case $\beta < +\infty$. We focus on $B^t \equiv I_d$ and $\gamma^t \equiv \gamma$ to avoid additional technicalities. Motivated by the Gumbel trick\footnote{\href{https://francisbach.com/the-gumbel-trick/}{\color{blue}{https://francisbach.com/the-gumbel-trick/}}}, we view the self-attention model as a Markov chain with transition probabilities given by the attention scores. We show that this process exhibits \emph{dynamic metastability}. Specifically, with high probability, in $T_1 = O(1)$ steps, interior particles converge to the vertices of the convex hull, which move very little up to this time ({\it \Cref{lem: first.phase}}), much like the conclusion of \Cref{sec: B.psd}. Then, particles remain within a ball of radius $\varepsilon$ around this configuration at time $T_1$ until elapsing $\gamma t/\varepsilon \sim e^{\beta}$ steps ({\it \Cref{lem: metastab.1}}).
+    Interestingly, unlike for \eqref{HSA}, particles at finite-$\beta$ do not remain stationary---in infinite time, they collapse to a single cluster at the origin (\emph{\Cref{prop: origin}}). Thus \eqref{HSA} can be seen as a valid approximation of \eqref{eq:sa} up to $O(e^\beta)$ steps. 
+    \end{itemize}
+
+
+
+
+
+
+
+\subsection{Discussion and related work}
+
+\subsubsection*{The $n^2$ complexity of attention and counting vertices}
+At each layer of a Transformer, standard soft attention as in \eqref{eq:sa} requires $O(n^{2})$ operations to compute all pairwise attention scores between $n$ tokens. In contrast, our analysis hints that the mechanism may only need to identify the structural extremes of the token cloud.
+
+Concretely, let $(x_{1},\dots,x_{n})\in(\mathbb{R}^{d})^n$ denote the token embeddings at a fixed layer, and let $\kappa$ be the number of vertices of their convex hull. Classical output-sensitive algorithms from computational geometry compute $\kappa$ efficiently when the ambient dimension $d$ is fixed. For instance, the gift-wrapping (Jarvis march) algorithm \cite{jarvis1973identification} identifies one vertex at a time in $O(n\kappa)$ time using constant memory, making it especially effective when $\kappa \ll n$. Chan’s algorithm \cite{chan1996optimal} improves this to $O(n \log \kappa)$ time with $O(n)$ space, matching known lower bounds for exact enumeration. In streaming or memory-constrained settings, the convex hull can be incrementally maintained online with expected $O(n\kappa)$ cost \cite{cormen2022introduction, preparata2012computational}. The application of such algorithms to the setting of natural language processing has already borne fruit in the past---see \cite{vinyals2015pointer} for instance.
+
+Empirically, $\kappa$ appears to grow sublinearly with $n$ and often remains in the tens even for thousands of tokens. Several  studies support this observation---attention in large language models typically concentrates on a small subset of input tokens, with less than 20--30\% of tokens contributing meaningfully to the output \cite{brahma2022breaking}, and sometimes as few as 1--2\% sufficing for accurate predictions in long-context inference \cite{synk2025exploiting}---see also \cite{clark2019does}---such conclusions have also been made in the context of oversmoothing or rank-collapse \cite{dong2021attention, noci2022signal, shi2022revisiting, zhai2023stabilizing, nguyen2023mitigating, dovonon2024setting, scholkemper2024residual, wu2024role, alman2025only}, and attention sinks \cite{son2024prefixing, gu2024attention, barbero2025llms}.
+These findings align with our geometric picture where only a small number of extreme points govern the dynamics. They also motivate algorithmic strategies that exploit sparsity, such as top-$k$ attention or token pruning, to reduce the  computational burden of attention \cite{nawrot2025sparse, wang2024zero, desai2024hashattention}.
+
+\subsubsection*{Self-attention dynamics}
+
+
+Since the clear presentation in \cite{sander2022sinkformers}, the dynamics in \eqref{eq:sa} have been studied in great detail in the mathematical literature, much as in the neural ODE literature \cite{esteve2020large, geshkovski2022turnpike}. In \cite{geshkovski2023emergence}, the authors consider the continuous-time version and prove various clustering results as time tends to infinity, depending on the spectral properties of the value and key–query matrices. These results are consistent with consensus phenomena known in collective-behavior models (see \cite{motsch2014heterophilious,Tadmor2021Swarming} and the references therein). The mean-field case (without rescaling) is then studied in greater depth in \cite{castin2025unified}. The dynamics also bear a striking similarity to the mean-shift method \cite{fukunaga1975estimation}.
+
+Our work is strongly inspired by \cite{geshkovski2023emergence} and focuses on the discrete-time setting; we obtain precise rates, allow time-dependent parameters, and explain intermittent behavior. A related discrete-time work is \cite{alcalde2024clustering}, which assumes time-independent parameter matrices and restricts to the symmetric positive-definite key–query case, without rates.
+
+
+The above-cited works omit true layer normalization. With layer normalization, the dynamics evolve on the unit sphere, as observed in \cite{geshkovski2025mathematical}, where various clustering results are proved using synthetic gradient-flow techniques. In two dimensions, the authors originally established the result only for certain values of $\beta$; this was improved in \cite{criscitiello2024synchronization} and then completely resolved—and, surprisingly, generalized to a small window of negative temperatures—in \cite{polyanskiy2025synchronization}.
+
+These works have since impelled a number of refinements: dynamic metastability \cite{geshkovski2024dynamic,bruno2024emergence}; bounds on the number of clusters \cite{geshkovski2024number}; extensions to more general parameters \cite{burger2025analysis,abellaconsensus}; additive noise \cite{shalova2024solutions,kan2025ot}; masked attention \cite{karagodin2024clustering,wu2024transformer}; the mean-field regime \cite{chen2025quantitative,zimin2025learning}; mean-field control \cite{geshkovski2024measure,adu2024approximate,biswal2024identification,mehta2025functional}; LoRA-style ideas \cite{koubbi2024impact,huan2025fine,gang2025smarter}; and applications to operator learning \cite{calvello2024continuum,JMLR:v25:23-1547}. See also \cite{cowsik2024geometric, hu2024depth,viswanathan2025geometry,bao2024self,tomihari2025recurrent,ruan2024towards} for related directions; initialization issues are studied in \cite{giorlandino2025two}; and connections to  clustering algorithms appear in \cite{clarkson2025finding,zimin2025learning}.
+
+\subsubsection*{Metastability}
+
+We use the notion of dynamical metastability as in partial differential equations such as the Allen--Cahn equation (see \cite{otto2007slow} and references therein): the dynamics rapidly approach a nearly stationary state, remain there for a very long time, and only eventually converge to equilibrium. In this regard, there are several results for the continuous-time analogue of \eqref{eq:sa} on the unit sphere; see \cite{geshkovski2024dynamic, bruno2024emergence}. Our setting is much closer to \cite{geshkovski2024dynamic}, whereas \cite{bruno2024emergence} does not consider the limit $\beta\to+\infty$ and instead performs a perturbative analysis around the unstable equilibrium in a mean-field regime $n\to+\infty$. Beyond the substantive differences that we work in discrete time and use a different normalization mechanism, the metastable state in our setting is characterized by the hardmax dynamics.
+
+Finally, for Markov chains similar to \eqref{eq: softmax.process}, several works obtain analogous results and provide general criteria under which they hold \cite{gayrard2004metastability, bovier2005metastability, bovier2016metastability, landim2023resolvent}. Applications include models from statistical physics such as the Curie--Weiss model \cite{schlichting2019poincare}. We leave it to future work to determine whether our model fits within these frameworks.
+
+
+\subsection{Notation}
+
+We denote by $\|x\|$ the Euclidean norm of $x\in\R^d$, by $\langle x,y\rangle=x^\top y$ the inner product of $x$ and $y$, by $B(0, r)$ the closed Euclidean ball centered at $0$ with radius $r$, and $B_1=B(0, 1)$. 
+For a bounded $\mathcal{K}\subset\R^d$, we always denote $\mathsf{d}(\mathcal{K})=\diam(\mathcal{K})$.
+
+
+\subsection*{Acknowledgments}
+
+B.G. thanks Francis Bach for pointing him to the Frank-Wolfe method and the Gumbel trick. 
+\smallskip
+
+\noindent
+{\small {\bf Funding.}  A.A acknowledges funding from the European Union (Horizon Europe MSCA project ModConFlex, grant number 101073558). D.RB acknowledges “France 2030” support managed by the Agence Nationale de la Recherche, under the reference ANR-23-PEIA-0004.}
+
+
+
+\section{Derivations} \label{sec: derivations}
+
+In this section, we further rewrite \eqref{eq: rescaled.Tformers} and then motivate the choice of $V^t$ as a multiple of the identity matrix by viewing it as a pre-conditioner. 
+
+\subsection{The argmax is a singleton}
+
+We begin with the following lemma.
+
+\begin{lemma}[$\argmax$ is a singleton] \label{lem:singleLeader}
+    Suppose $B^t$ is invertible for all $t\geq 0$. Then, for almost every initial configuration $(x_i^0)_{i\in \llbracket 1, n\rrbracket}\in(\R^d)^n$, $$\#\mathscr{C}_i^t=1$$
+    for all $t\geq0$ and $i\in\llbracket 1, n\rrbracket$
+\end{lemma}
+%
+
+\begin{proof}[Proof of \Cref{lem:singleLeader}]
+Fix $t\geq 0$, let $\mathcal{K}^t \coloneqq \conv \{x_j^t\}_{j\in \llbracket 1, n\rrbracket}$ with $v_1^t, \dots, v_{\kappa}^t$ its vertices for $\kappa\leq n$. Consider
+\begin{equation*}
+    H_{ij}^t \coloneqq \left\{ x\in \R^d  :  \langle B^t x, v_i^t - v_j^t\rangle = 0 \right\}
+\end{equation*}
+for $i,j \in \llbracket 1, \kappa\rrbracket$. By construction, $H_{ij}^t$ are $(d-1)$-dimensional hyperplanes and since $B^t$ is invertible, they have zero measure in $\R^d$. 
+Since 
+\begin{equation*}
+    H^t \coloneqq \bigcup_{i,j \in \llbracket 1, \kappa\rrbracket}  H_{ij}^t
+\end{equation*} 
+is a finite union of zero measure sets, for almost every $x \in \R^d$, $x\notin H^t$. Thus, the map $T^t: \R^d \to \R^d$ such that
+\begin{equation*}
+    T^t(x) = x + (I_d + V^t)^{-1} V^t \left( \argmax_{y \in \mathcal{K}^t} \langle B^t x, y\rangle-x\right)
+\end{equation*}
+is uniquely defined. To extend the argument for all $t\geq 1$, we need to verify that $T^t$ does not map positive measure sets into zero measure sets. This is clear because $T^t$ is piecewise affine, so it maps any positive measure set into a finite union of positive measure sets.    
+\end{proof}
+
+
+\subsection{The value matrix as a pre-conditioner} \label{sec: preconditioner}
+
+\Cref{lem:singleLeader} allows us to write \cref{eq: hardmax.dynamics.V}, for almost every initial configuration, as
+\begin{equation}\label{eq: hardmax.dynamics.V_ae}
+    x^{t+1}_i = x^t_i + (I_d + V^t)^{-1} V^t \left( \underset{y \in \{ x^t_j \}_{j\in \llbracket 1, n\rrbracket}}{\argmax} \ip{B^t x_i^t}{y} - x_i^t\right).
+\end{equation}
+%
+Since the linear function $\ip{B^t x_i^t}{\,}$ attains its maximum on $
+ \mathcal{K}^t\coloneqq\conv \{ x^t_j\}_{j\in \llbracket 1, n\rrbracket}$ at the extreme points, the $\argmax$ can equivalently be taken over
+$\mathcal{K}^t$. When $B^t$ is symmetric, we can view \eqref{eq: hardmax.dynamics.V} (for each $i$) as a Frank-Wolfe update with "matrix-valued step-sizes" for the quadratic function $\mathsf{J}(x) = \frac12\langle B^tx,x\rangle$ over the convex set $\mathcal{K}^t$. 
+
+Throughout the rest of the paper we focus on the case $V^t=h^t I_d$ with $h^t\geq0$, as it is not clear how to extend our methods to the case of such "matrix-valued step-sizes". 
+We nonetheless discuss a possible interpretation of the role of the matrix $V^t$ which motivate our particular choice. This informal discussion is almost entirely motivated by the elementary observation that for an invertible matrix $P$,
+\begin{equation*}
+\argmax_{y\in \mathcal{K}^t} \langle B^t x^t_i, y\rangle = P^{-1} \argmax_{z\in P \mathcal{K}^t} \langle (P^{-1})^\top B^t x^t_i, z\rangle.    
+\end{equation*}
+Hence the update \eqref{eq: hardmax.dynamics.V}, rearranged as
+\[
+x^{t+1}_i = x^t_i + P^t \left( \argmax_{y \in \mathcal{K}^t} \ip{B^t x_i^t}{y} - x_i^t \right),
+\]
+where $P^t \coloneqq (I_d + V^t)^{-1} V^t$
+can be understood as a \emph{preconditioned Frank-Wolfe} iteration. The term inside the parentheses plays---as usual---the role of a direction selected by a linear oracle, and the matrix \( P^t \) determines how this direction is scaled and warped. Since \( P^t = (I_d + V^t)^{-1} V^t \), it behaves like a smoothed projection onto the image of \( V^t \), with limiting behavior $\lim_{V^t \to 0} P^t = 0$ and $\lim_{V^t \to +\infty} P^t = I_d.$
+This shows that \( P^t \) interpolates between no update and a full step depending on the magnitude and spectrum of \( V^t \).
+Furthermore,
+
+\begin{enumerate}
+    \item When \( V^t \succ0 \), the expression \( (I_d + V^t)^{-1} V^t \) can be seen as a surrogate for a \emph{natural gradient step}, where the pre-conditioning matrix is derived from a Riemannian metric or Fisher information approximation. In particular, if \( V^t \approx \nabla^2 \mathsf{J}(x^t_i) \), then \( P^t \) plays a role of \( \left(I + \nabla^2 \mathsf{J}(x^t_i)\right)^{-1} \nabla^2 \mathsf{J}(x^t_i) \)---a damped Newton-like correction.
+    \item The update can also be interpreted in the framework of \emph{mirror descent} with a quadratic mirror map \( \phi(x) = \frac{1}{2} \langle (I_d + V^t) x, x\rangle \). In this case, the matrix \( P^t \) arises from mapping a dual-space step back to the primal space via the inverse Hessian \( \nabla^2 \phi(x)^{-1} = (I_d + V^t)^{-1} \), followed by applying \( V^t \). Thus, \( P^t \) captures how the dual geometry modifies the primal update direction.
+\end{enumerate}
+
+
+
+
+
+
+\subsection{Shrinkage}
+
+In view of the above discussion, we consider
+\begin{equation} \label{HSA}
+x^{t+1}_i = x_i^t + \gamma^t \left( \underset{y \in \mathcal{K}^t}{\argmax} \ip{B^t x_i^t}{y} - x_i^t\right) \tag{SA$_{\infty}$}
+\end{equation}
+where $\gamma^t=h^t/(1+h^t)$.
+Notice that, by definition of \eqref{HSA}, we immediately deduce the following.
+
+\begin{lemma}[The convex hull shrinks] \label{lem:convHullDecreases}
+    Suppose that $\gamma^t\in(0, 1)$ for all $t\geq 0$. Then, the map $t\mapsto \mathcal{K}^t$ is decreasing: $\mathcal{K}^{t+1} \subseteq \mathcal{K}^t$ for all $t\geq 0$.
+\end{lemma}
+
+The shrinkage of the convex hull of the particles is a property that will be of significant use in what follows. Notably, this property does not hold in general for arbitrary value matrices, as illustrated in the following example.
+
+
+\begin{remark} 
+Consider $V^t = \mathrm{diag} \left( \lambda_1^t, \dots, \lambda_d^t \right),$
+where \(\lambda_i^t \geq 0\). Then
+\begin{align*}
+    P^t \coloneqq ( I_d + V^t)^{-1} V^t = \mathrm{diag} \left( \frac{\lambda_1^t}{1 + \lambda_1^t}, \dots, \frac{\lambda_d^t}{1 + \lambda_d^t} \right).
+\end{align*}
+Each coordinate of \(x_i^{t+1}\) is then a convex combination of elements in \(\mathcal{K}^t\). However, this is not sufficient to ensure that \(x_i^{t+1} \in \mathcal{K}^t\). Indeed, consider $(x_1^t, x_2^t, x_3^t)=(0_{\R^2},e_1,e_2)$ to be the vertices of the unit triangle in $\R^2$, and choose \(B^t\) such that $$\underset{y \in \mathcal{K}^t}{\arg\max} \langle x_2^t, y\rangle = x_3^t,$$
+and $P^t=\mathrm{diag} \left( 0.6, 0.7 \right)$. Then $x_2^{t+1} = x_2^t + P^t(x_3^t-x_2^t) = (0.4, 0.7)\notin \mathcal{K}^t$.
+\end{remark}
+
+
+
+
+
+
+\section{Negative-definite key-query} \label{sec: B.nsd}
+
+We first consider \eqref{HSA} with a symmetric $B^t$, which we reparametrize as $$B^t=-B^t_{*}.$$ This allows us to rewrite \eqref{HSA} equivalently as
+\begin{equation}\label{eq: hardmax.dynamics.V_fw}
+    x^{t+1}_i = x^t_i + \gamma^t \left( \underset{y \in \mathcal{K}^t}{\argmin} \ip{B^t_* x_i^t}{y} - x_i^t\right).
+\end{equation}
+Consider
+\begin{equation*}
+    \mathsf{J}^t(x) \coloneqq \frac{1}{2}\langle B^t_* x, x\rangle,
+\end{equation*}
+which is convex when $B_*^t\succcurlyeq0$, and $\nabla \mathsf{J}^t (x) = B^t_* x$. Thus \eqref{eq: hardmax.dynamics.V_fw} is a standard Frank-Wolfe scheme for $\mathsf{J}^t$ over the convex set $\mathcal{K}^t$.
+Adapting mostly standard theory \cite[Chapter 9.3]{bach2024learning} to $\mathsf{J}^t$, we can show the following.
+
+\begin{theorem}[Frank-Wolfe convergence (to a cluster)] \label{thm: fw.cluster}
+Suppose $B^t_* - B^{t+1}_* \succcurlyeq 0$ and $B^t_*\succcurlyeq0$ for all $t\geq0$.
+Fix $\gamma^t = 2/(t+2)$ and suppose $0\in\mathcal{K}^0$. For all $i\in\llbracket 1, n\rrbracket$, particles evolving according to \cref{eq: hardmax.dynamics.V_fw} satisfy
+\begin{equation*}
+    \mathsf{J}^t (x^{t+1}_i) \leq \frac{2}{t+1} \cdot \lambda_{\max}(B_*^0) \cdot \mathsf{d}(\mathcal{K}^0)^2.
+\end{equation*}
+\end{theorem}
+
+The proof follows by adapting standard arguments \cite[Chapter 9.3]{bach2024learning} and can be found in {\bf \Cref{sec: bach.proof}}. We fix $\gamma^t = 2/(t+1)$ to obtain a linear convergence rate. But in fact all the known theory \cite[Chapter 9.3]{bach2024learning} adapts to this setting, and one can readily 
+    deduce a qualitative convergence result 
+    assuming only that $\gamma^t\in(0,1)$ satisfies $\sum_{t=0}^{+\infty} (\gamma^t)^2<+\infty$ and $\sum_{t=0}^{+\infty} \gamma^t=+\infty$.
+
+
+
+
+
+
+\section{Positive-definite key-query} \label{sec: B.psd}
+
+We now consider \eqref{HSA} where $B^t$ is positive definite. In this case, the system is a Frank-Wolfe scheme for 
+\begin{equation*}
+    \min_{y\in \mathcal{K}^t} \mathsf{J}^t(y)
+\end{equation*}
+where $\mathsf{J}^t(y)=-\frac{1}{2} \langle B^t y,y\rangle$.
+In the setting where the objective function is concave, less is known about the Frank-Wolfe scheme. One naturally expects a dual behavior to that of the convex case---in this instance particles should converge to the boundary of the convex hull. 
+A first result one can show follows directly from the literature; for instance, following \cite[Lemma 2.1]{yurtsever2022cccp}\footnote{Another related work is \cite{lacoste2016convergence}, which shows convergence of the same quantity with a $O(1/\sqrt{t})$-rate, for general non-convex objectives.},
+
+
+\begin{proposition} \label{prop: trash}
+Suppose $B^t=\beta^t B$ for $B\succcurlyeq0$, with $\beta^t/\beta^{t+1}=\gamma^t/\gamma^{t+1}$ for all $t\geq0$. For all $i\in\llbracket 1, n\rrbracket$, $t\geq 0$, particles evolving according to \eqref{HSA} satisfy 
+\begin{equation*}
+    \min_{\tau\in\llbracket 1, t\rrbracket}\max_{y\in\mathcal{K}^\tau}\ip{\nabla \mathsf{J}^\tau (x^\tau_i)}{x^\tau_i - y} \leq  \frac{1}{t} \left(\frac{\mathsf{J}^1 (x^1_i)}{\gamma^1}  -  \frac{\inf_{y\in \mathcal{K}^t} \mathsf{J}^t (y)}{\gamma^t} \right).
+\end{equation*}
+\end{proposition}
+
+We omit the proof since it is a straightforward adaptation of \cite[Lemma 2.1]{yurtsever2022cccp}, and serves no particular purpose in our analysis.
+The result is also not particularly informative as there is no effective control over the step $\tau$. We instead focus on making more structural assumptions on the initial configuration under which we can establish a significantly stronger result. 
+
+We recall that for a convex polytope $\mathcal{K}\subset\R^d$ with vertices $v=(v_1,\ldots, v_{\kappa})$, and a square matrix $B$, the definition of the cells
+\begin{equation} \label{eq: cells}
+    \mathscr{C}_i(v) \coloneqq \left\{ x \in \mathcal{K} \colon \langle Bx, v_i \rangle = \max_{y\in\mathcal{K}}\langle Bx, y \rangle\right\}.
+\end{equation}
+Our main result of this section is 
+
+\begin{theorem}[Super-exponential convergence to vertices] \label{thm: exp.fast.polytope}
+    Let $B^t\equiv B\succ0$ and $\gamma^t\in(0, 1)$ for all $t\geq0$.  Consider an initial configuration $(x_i^0)_{i\in\llbracket 1, n\rrbracket}\in(\R^d)^n$ such that 
+    \begin{enumerate}
+        \item the vertices $v=(v_1, \ldots, v_{\kappa})$ of $\mathcal{K}\coloneqq\conv\{x_i^0\}_{i\in\llbracket 1, n\rrbracket}$ satisfy
+        \begin{equation} \label{eq: vertices.own.cell}
+            v_j \in \mathscr{C}_j(v) \setminus \bigcup_{i \neq j} \mathscr{C}_i(v);
+        \end{equation}
+        \item if $x_i^0$ is not a vertex, then it doesn't lie on any face of two adjacent cells.
+    \end{enumerate}
+    Then the map $\upsigma:\llbracket 1, n\rrbracket\to\llbracket 1, \kappa\rrbracket$ which is so that $x_i^0\in\mathscr{C}_{\upsigma(i)}(v)$, is well-defined, and particles evolving according to \eqref{HSA} satisfy
+    \begin{equation*}
+        x_i^t = \left( \prod_{\tau=0}^{t-1} (1 - \gamma^\tau) \right) x^0_i + \sum_{\tau=0}^{t-1} \left( \gamma^\tau \prod_{s=\tau+1}^{t-1} (1 - \gamma^s) \right) v_{\upsigma(i)}
+    \end{equation*}
+    for all $i\in\llbracket 1, n\rrbracket$. 
+    
+    In particular, $x_i^t$ converges to $v_{\upsigma(i)}$ at least exponentially fast as $t\to+\infty$.
+\end{theorem}
+
+
+We provide the proof in {\bf\Cref{sec: proof.exp.fast}}, which straightforwardly follows after studying some geometric properties of the cells defined in \eqref{eq: cells}. We also comment on the possible genericity of the first condition in the statement in \Cref{prop: d.to.infty}.
+
+\begin{remark}[Time-dependent key-query]
+    The key takeaway from the proof of \Cref{thm: exp.fast.polytope} is that, due to the assumptions on the initial polytope, particles originating from the vertices remain fixed, while particles inside a cell move toward the cell’s vertex via linear interpolation. This constitutes one step, and since $B^t$ (and thus the polytope $\mathcal{K}^t$) is constant, the argument can be iterated. 
+
+    An extension to time-dependent $B^t \succ 0$ can be envisioned, but it introduces technical complications that we leave for future work. In particular, if the sequence $(B^t)_t$ evolves as $B^t = \beta^t B$ with $\beta^t > 0$, then the inner product structure is preserved and the vertices of the initial polytope remain the unique maximizers within their respective cells. In this case, the argument extends directly. More generally, if $(B^t)_t$ preserves the ordering of the inner products $\langle B^t x, v_i \rangle$ among the initial vertices $v_i$ for all $x\in\mathcal{K}^t$, then the cell structure remains unchanged over time. However, under weaker assumptions—such as monotonicity of the sequence—while particles still move linearly toward local maximizers at each step, the identity of the vertices ought to vary with $t$ and must be tracked accordingly.
+\end{remark}
+
+
+
+\subsection{The cells}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[scale=0.3]{figures/cells-k5-var-bij-unit-noself.pdf}
+    \includegraphics[scale=0.3]{figures/cells-k7-var-bij-unit-noself.pdf}
+    \includegraphics[scale=0.3]{figures/cells-k9-var-bij-unit-noself.pdf}
+    \includegraphics[scale=0.3]{figures/cells-k10-var-bij-unit-noself.pdf}
+    \caption{Each panel shows the cells $\mathscr{C}_i(v)$ (colored). Left to right, top to bottom: $\kappa=5$, $7$, $9$, and $10$.  
+    Axes are suppressed for visual clarity; all plots are rendered on the same metric scale. Code available at \href{https://github.com/borjanG/2025-transformers-frank-wolfe}{\color{blue}https://github.com/borjanG/2025-transformers-frank-wolfe}.}
+
+    \label{fig: first.cells}
+\end{figure} 
+
+
+We begin by studying the geometry of the cells $\mathscr{C}_i(v)$ in \eqref{eq: cells}.
+Throughout this section, $\mathcal{K}\subset\R^d$ is a convex polytope with vertices $v=(v_1,\ldots,v_\kappa)$, and $B\succ0$.  
+
+
+\begin{lemma}[Cell geometry] \label{lem: cells}
+The cells $\mathscr{C}_i(v)$ satisfy the following properties.
+\begin{enumerate}
+    \item Each cell $\mathscr{C}_i(v)$ is convex.
+    \item They have pairwise disjoint interiors: $\operatorname{int}(\mathscr{C}_i(v) \cap \mathscr{C}_j(v)) = \varnothing$ for $i \neq j$.
+    \item They form a partition of $\mathcal{K}$---more specifically, $\bigcup_{i\in\llbracket 1,\kappa\rrbracket} \mathscr{C}_i(v) = \mathcal{K}$.
+\end{enumerate}
+\end{lemma} 
+
+\begin{proof}[Proof of \Cref{lem: cells}]
+We begin by showing the first point. 
+Let $x_1, x_2 \in \mathscr{C}_i(v)$ and $\lambda \in [0,1]$. For all $y \in \mathcal{K}$, we have
+    \[
+    \langle Bx_1, v_i \rangle \geq \langle Bx_1, y \rangle, \quad \langle Bx_2, v_i \rangle \geq \langle Bx_2, y \rangle.
+    \]
+    Taking a convex combination,
+    \[
+    \langle B(\lambda x_1 + (1-\lambda) x_2), v_i \rangle = \lambda \langle Bx_1, v_i \rangle + (1-\lambda) \langle Bx_2, v_i \rangle
+    \]
+    and similarly for $\langle B(\lambda x_1 + (1-\lambda) x_2), y \rangle$. Thus,
+    \[
+    \langle B(\lambda x_1 + (1-\lambda) x_2), v_i \rangle \geq \langle B(\lambda x_1 + (1-\lambda) x_2), y \rangle,
+    \]
+    showing that $\lambda x_1 + (1-\lambda) x_2 \in \mathscr{C}_i(v)$. Hence $\mathscr{C}_i(v)$ is convex.
+
+    We now show the second point. Suppose $\operatorname{int}(\mathscr{C}_i(v) \cap \mathscr{C}_j(v)) \neq \varnothing$ for $i \neq j$. Then there exists $x \in \operatorname{int}(\mathscr{C}_i(v) \cap \mathscr{C}_j(v))$. In particular,
+    \[
+    \langle Bx, v_i \rangle \geq \langle Bx, y \rangle \quad \text{and} \quad \langle Bx, v_j \rangle \geq \langle Bx, y \rangle \quad \forall y \in \mathcal{K}.
+    \]
+    In particular, taking $y = v_j$ and $y = v_i$ respectively, we get
+    \[
+    \langle Bx, v_i \rangle \geq \langle Bx, v_j \rangle, \quad \langle Bx, v_j \rangle \geq \langle Bx, v_i \rangle,
+    \]
+    thus $\langle Bx, v_i \rangle = \langle Bx, v_j \rangle$. Now, if $B$ is full rank, the face 
+    \begin{equation*}
+    \mathsf{F}_{i\between j} \coloneqq \{ x \in \mathcal{K} \colon \langle Bx, v_1  - v_2 \rangle=0 \}
+    \end{equation*}
+    is a hyperplane, hence has empty interior, contradicting the assumption that $x$ lies in the interior.
+
+    We conclude by showing the third point.
+    Let $x \in \mathcal{K}$. Then, since $\{v_i\}_{i\in\llbracket 1, \kappa\rrbracket}$ is a finite set, there exists $v_i$ such that
+    \[
+    \langle Bx, v_i \rangle \geq \langle Bx, v_j \rangle \quad \forall j \in \llbracket 1, \kappa\rrbracket.
+    \]
+    Thus $x \in \mathscr{C}_i(v)$, and so $\mathcal{K} \subseteq \bigcup_{i\in\llbracket 1,\kappa\rrbracket} \mathscr{C}_i(v)$.
+\end{proof}
+
+\subsubsection*{Further observations on the geometry of the cells}
+
+One can naturally ask if the cells $\mathscr{C}_i(v)$ coincide with well-known tessellations, such as the Voronoi diagram. It turns out that this is indeed the case if the vertices all lie on the same level set of 
+\begin{equation*}
+    \mathsf{J}(x) \coloneqq \frac12 \langle Bx,x\rangle.
+\end{equation*}
+
+
+
+\begin{proposition}[Voronoi cells] \label{prop: voronoi}
+Suppose $B\succ0$, let $v=(v_1,\ldots, v_{\kappa})$ be the vertices of the convex polytope $\mathcal{K}\subset\R^d$, and suppose that $\mathsf{J}(v_i) = c > 0$. Define the $B$-norm Voronoi cells
+\[
+\mathsf{Vor}_B(v_i) \coloneqq \left\{x \in \mathbb{R}^d : \|x - v_i\|_B \leq \|x - v_j\|_B \quad \forall j \in \llbracket 1, \kappa\rrbracket\right\}.
+\]
+Then, for each $i \in \llbracket 1, \kappa\rrbracket$, 
+\[
+\mathscr{C}_i(v) = \mathsf{Vor}_B(v_i) \cap \mathcal{K}.
+\]
+\end{proposition}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[scale=0.3]{figures/cells-k5-eq-bij-unit-noself.pdf}
+    \includegraphics[scale=0.3]{figures/cells-k7-eq-bij-unit-noself.pdf}
+    \includegraphics[scale=0.3]{figures/cells-k9-eq-bij-unit-noself.pdf}
+    \includegraphics[scale=0.3]{figures/cells-k10-eq-bij-unit-noself.pdf}
+    \caption{Here every vertex lies on $\mathbb{S}^1$, so the cells coincide with the classical Voronoi partition in $\mathbb{R}^2$ intersected with the polygon $\mathcal{K}$.  Because points of equal length compete only by direction, the cells are radially symmetric wedges truncated by the boundary of $\mathcal{K}$.  Panels correspond to the same values of $\kappa$ as in Figure \ref{fig: first.cells}: $5$, $7$, $9$, and $10$.  Comparing the two figures highlights the distortion introduced when vertex norms differ: equalizing the norms “untwists’’ the cells, restoring the Voronoi structure inside the polytope.}
+\end{figure}  
+
+\begin{proof}[Proof of \Cref{prop: voronoi}]
+For any $x \in \mathbb{R}^d$ and $y \in \mathcal{K}$, the polarization identity gives
+\[
+2\langle Bx, y \rangle = \|x\|_B^2 + \|y\|_B^2 - \|x - y\|_B^2.
+\]
+Since $\|v_i\|_B^2 = 2c$ for all $i \in \llbracket 1, \kappa\rrbracket$, 
+\[
+2\langle Bx, v_i \rangle = \|x\|_B^2 + 2c - \|x - v_i\|_B^2,
+\]
+and for any $y \in \mathcal{K}$,
+\[
+2\langle Bx, y \rangle = \|x\|_B^2 + \|y\|_B^2 - \|x - y\|_B^2,
+\quad \text{with} \quad \|y\|_B^2 \leq 2c.
+\]
+Now, comparing
+\[
+\langle Bx, v_i \rangle \geq \langle Bx, y \rangle
+\]
+is equivalent to
+\[
+\|x\|_B^2 + 2c - \|x - v_i\|_B^2 \geq \|x\|_B^2 + \|y\|_B^2 - \|x - y\|_B^2,
+\]
+which simplifies to
+\[
+2c - \|x - v_i\|_B^2 \geq \|y\|_B^2 - \|x - y\|_B^2.
+\]
+Since \(\|y\|_B^2 \leq 2c\), we get
+\[
+\|x - v_i\|_B^2 \leq \|x - y\|_B^2.
+\]
+Hence,
+\[
+\langle Bx, v_i \rangle \geq \langle Bx, y \rangle
+\quad \Longleftrightarrow \quad
+\|x - v_i\|_B \leq \|x - y\|_B
+\quad \text{for all } y \in \mathcal{K}.
+\]
+Thus, $x \in \mathscr{C}_i(v)$ if and only if $x$ belongs to $\mathcal{K}$ and is closer (in $B$-norm) to $v_i$ than to any $y \in \mathcal{K}$.  
+In particular, $x$ is closer to $v_i$ than to any $v_j$, meaning $x \in \mathsf{Vor}_B(v_i)$, and belongs to $\mathcal{K}$.
+\end{proof}
+
+\begin{figure}
+    \centering
+    \includegraphics[scale=0.3]{figures/quadratic_5.pdf}
+    \includegraphics[scale=0.3]{figures/quadratic_10.pdf}
+    \caption{Plot of the quadratic \( x \mapsto \frac{1}{2} \langle Bx, x \rangle \) with \( B = \mathrm{diag}(1, 2) \), over the convex hull of 5 (\emph{left}) and 7 (\emph{right}) vertices.}
+    \label{fig: quadratic}
+\end{figure}
+
+\subsubsection*{When do the vertices belong (only) to their own cell?}
+
+It's not necessarily true that each vertex belongs to its own cell.
+This leads to the natural question of determining conditions under which each vertex belongs to each own cell. We provide a couple of comments on this issue.
+
+\begin{remark}[Gaussian vertices in high dimension] \label{prop: d.to.infty}
+Let $v_1,\ldots,v_\kappa\overset{\mathrm{i.i.d.}}{\sim} \mathcal{N}(0, I_d)$ and $B\succ0$ with condition number bounded independently of $d$.
+Assume that $\kappa$ is fixed while $d\to+\infty$.
+Then, with probability tending to $1$ as $d\to+\infty$, for all $i \in \llbracket 1, \kappa\rrbracket$,
+\[
+\langle Bv_i, v_i \rangle > \langle Bv_i, v_j \rangle \quad \text{for all } j \neq i,
+\]
+that is, each vertex $v_i$ belongs to its own cell $\mathscr{C}_i(v)$ and none pair of two vertices belong to the same cell.
+
+Indeed, since $B$ is positive definite with bounded condition number, there exist constants $0 < \lambda_{\min} \leq \lambda_{\max} < \infty$ independent of $d$ such that
+\[
+\lambda_{\min} \|x\|^2 \leq \langle Bx, x \rangle \leq \lambda_{\max} \|x\|^2 \quad \text{for all } x \in \mathbb{R}^d.
+\]
+For $v_i \sim \mathcal{N}(0, I_d)$, we have $\|v_i\|^2 \sim \chi^2_d$, which concentrates around $d$ with fluctuations of order $O(\sqrt{d})$, so
+\[\langle Bv_i, v_i \rangle \in \left[\lambda_{\min} d - O(\sqrt{d}), \lambda_{\max} d + O(\sqrt{d})\right]
+\]
+with high probability. On the other hand, for $i \neq j$, since $v_i$ and $v_j$ are independent Gaussians, $\langle Bv_i, v_j \rangle = \langle v_j, Bv_i \rangle$
+is a Gaussian random variable with zero mean and variance
+\[
+\mathbb{E}[\langle Bv_i, v_j \rangle^2] = \mathbb{E}\left[v_j^\top B v_i v_i^\top B v_j\right] = \mathrm{tr}(B^2) = O(d),
+\]
+so the typical size of $\langle Bv_i, v_j \rangle$ is of order $O(\sqrt{d})$. Thus, with high probability,
+\[
+\langle Bv_i, v_i \rangle - \langle Bv_i, v_j \rangle \geq \lambda_{\min} d - O(\sqrt{d})
+\]
+for all $j \neq i$. The inequality thus holds with probability tending to $1$ as $d \to +\infty$.
+\end{remark}
+
+\begin{remark}[An angle condition] \label{prop: polytope.condition} 
+Suppose \( B = I_d \).
+Fix a vertex \( v_i \) and consider all adjacent vertices:
+\begin{equation} \label{eq: neigh}
+\mathrm{neigh}(v_i) \coloneqq \left\{ v \in \{v_\ell\}_{\ell \in \llbracket 1, \kappa\rrbracket} \colon \text{ there exists an edge connecting } v \text{ and } v_i \right\}.    
+\end{equation}
+We have \( v_i \in \mathscr{C}_i(v) \) if and only if for every \( v \in \mathrm{neigh}(v_i) \), the angle between \( 0 \) and \( v \) centered at \( v_i \),
+$\angle_{v_i}(v,0),$ satisfies
+\[
+\angle_{v_i}(v,0) < \frac{\pi}{2} \quad \text{for all } v \in \mathrm{neigh}(v_i).
+\label{eq:cond.angle}
+\]
+
+More generally, if \( B\succ0 \), consider the level sets (ellipsoids) of $\mathsf{J}$:
+\[
+\mathscr{L}(v) \coloneqq \left\{ x \in \mathbb{R}^d : \frac{1}{2} \langle Bx, x \rangle = \frac{1}{2} \langle Bv, v \rangle \right\}.
+\]
+Let \( \mathscr{H}(v) \) be the hyperplane tangent to \( \mathscr{L}(v) \) at \( v \), with equation
+$
+\langle a_{v}, x \rangle + b_{v} = 0.
+$
+Then, $v_i \in \mathscr{C}_i(v)$ if and only if
+\begin{equation}
+\begin{aligned}
+& \langle a_{v_i}, v \rangle + b_{v_i} > 0 \quad \text{for all } v \in \mathrm{neigh}(v_i) \cup \{0\}, \\
+& \quad \text{or} \\
+& \langle a_{v_i}, v \rangle + b_{v_i } < 0 \quad \text{for all } v \in \mathrm{neigh}(v_i) \cup \{0\}.
+\end{aligned}
+\tag{2} \label{eq:cond.hyperplane}
+\end{equation}
+The idea is that \eqref{eq:cond.hyperplane} is like being a local maximizer of $\mathsf{J}$. The second part can be shown by contradiction: the hyperplane tangent to the level set at the vertex is defined by the gradient at that point. Therefore, if two neighbors lie on different sides of this hyperplane, there must exist a direction along which the value increases. When \( B = I_d \), this reduces to the angle condition \eqref{eq:cond.angle}.
+
+Note that condition \eqref{eq:cond.hyperplane} requires that all neighboring vertices lie strictly on one side of the hyperplane tangent to the level set of the vertex at the vertex itself. When \( B = I_d \), this simplifies to the angle condition \eqref{eq:cond.angle}.
+\end{remark}
+
+
+
+
+\subsection{Proof of \Cref{thm: exp.fast.polytope}} \label{sec: proof.exp.fast}
+
+
+\begin{proof}[Proof of \Cref{thm: exp.fast.polytope}]
+
+Note that the cell-assignment map $\upsigma$ is well-defined since the cells $\mathscr{C}_i(v)$ have mutually disjoint interiors (\Cref{lem: cells}).
+By definition of the cells $\mathscr{C}_i(v)$, none of the vertices $v_1, \ldots, v_{\kappa}$ move along the evolution of \eqref{HSA}. 
+Generally, since $x_i^0 \in \mathscr{C}_{\upsigma(i)}(v)$, the maximizer of $\langle Bx_i^0, y \rangle$ over $y\in\mathcal{K}$ is $v_{\upsigma(i)}$. In other words,
+\[
+\argmax_{y \in \mathcal{K}} \langle Bx_i^0, y \rangle = v_{\upsigma(i)},
+\]
+and thus
+\[
+x_i^1 = (1-\gamma^0)x_i^0 + \gamma^0 v_{\upsigma(i)}.
+\]
+By convexity of $\mathscr{C}_{\upsigma(i)}(v)$, and since both $x_i^0$ and $v_{\upsigma(i)}$ lie in $\mathscr{C}_{\upsigma(i)}(v)$, we conclude that $x_i^1 \in \mathscr{C}_{\upsigma(i)}(v)$ (and in fact, remains in the interior of the cell). Repeating this argument inductively yields the stated formula.
+\end{proof}
+
+
+\subsection{The ordinary differential equation}
+
+
+The considerations of \Cref{thm: exp.fast.polytope}, interestingly, also allow us to make sense of a continuous-time version of \eqref{eq: hardmax.dynamics.V_ae}---a first guess is
+\begin{equation} \label{eq: hardmax.ode}
+    \dot{x}_i(t) = \argmax_{y \in \{x_j(t)\}_{j \in \llbracket 1, n\rrbracket}} \langle Bx_i(t), y \rangle - x_i(t) \hspace{1cm} t > 0.
+\end{equation}
+This is not a trivial question at first glance, since most of the classical ODE theory (Cauchy-Lipschitz, Osgood, DiPerna-Lions\ldots) does not apply---the right-hand side is not even continuous! One can ensure existence by looking for solutions in the class of Filippov solutions \cite{filippov2013differential}, but uniqueness is then an arduous procedure. 
+We instead see that---under the conditions on the initial configuration as in \Cref{thm: exp.fast.polytope}---well-posedness can be ensured with elementary arguments.
+
+\begin{theorem} \label{thm: ode}
+    Let $B\succ0$ and consider an initial configuration $(x_i^0)_{i\in\llbracket 1, n\rrbracket}\in(\R^d)^n$ such that 
+    \begin{enumerate}
+        \item the vertices $v=(v_1, \ldots, v_{\kappa})$ of $\mathcal{K}\coloneqq\conv\{x_i^0\}_{i\in\llbracket 1, n\rrbracket}$ satisfy
+        \begin{equation*}
+            v_j \in \mathscr{C}_j(v) \setminus \bigcup_{i \neq j} \mathscr{C}_i(v);
+        \end{equation*}
+        \item if $x_i^0$ is not a vertex, then it doesn't lie on any face of two adjacent cells.
+    \end{enumerate}
+    Then for any $T>0$, the Cauchy problem for \eqref{eq: hardmax.ode} with data $x_i(0)=x_i^0$ admits a unique solution $(x_i(\,))_{i\in\llbracket 1,n\rrbracket}\in C^0([0, T];(\R^d)^n)$, which is continuous with respect to the initial data, and satisfies $x_i(t)\in\mathcal{K}$ for all $i\in\llbracket 1,n\rrbracket$ and $t\geq0$.
+\end{theorem}
+
+The proof may be found in {\bf \Cref{sec: proof.thm.ode}}.
+
+The study of this equation is motivated by \cite[Section 8.1.2]{geshkovski2023emergence} (see also \cite[Problem 6]{geshkovski2025mathematical}), where the authors argue that this singular limit is the appropriate object to describe the long-time behavior of the continuous-time self-attention dynamics (under a specific rescaling in which $\beta$ amounts to $e^{2t}$). However, they do not establish well-posedness of the equation, nor do they justify the singular limit, due to potential non-uniqueness of the $\argmax$ in non-generic configurations (e.g., T-junctions formed by three particles).
+
+
+
+\section{What about (soft) attention?} \label{sec: metastability}
+
+The goal of this section is to transfer the results from the previous sections on the model \eqref{HSA} to the actual self-attention dynamics \eqref{eq: rescaled.Tformers}. 
+We focus on the case\footnote{One could consider using a time-dependent step size $\gamma^t$ satisfying appropriate decay assumptions, but we avoid this in order to keep the arguments more transparent and we leave this extension to future work. The choice of key-query matrix, on the other hand, is motivated by a single geometric computation in \Cref{lem: cone.condition}. If an analogue of \Cref{lem: cone.condition} for the case $B \succ 0$ were found, the entire conclusion of what follows would generalize to that case as well.} $V^t = \gamma I_d$ and $B^t\equiv I_d$. The model then reads
+\begin{equation} \label{eq: softmax.ODE}
+    x_i^{t+1} = (1 - \gamma) x_i^t 
+    + \gamma \sum_{j=1}^n 
+    \frac{e^{\beta\langle x_i^t, x_j^t \rangle}}
+         {\displaystyle \sum_{k=1}^n e^{\beta \langle x_i^t, x_k^t \rangle}} 
+    x_j^t.\tag{SA$_\beta$}
+\end{equation}
+It turns out that proving convergence between the two models as $\beta\to+\infty$, particularly with a quantitative rate, is rather challenging. In fact, one cannot necessarily expect such convergence to hold in general on arbitrarily long time intervals. Indeed, 
+
+\begin{proposition} \label{prop: origin}
+    Suppose $\beta>0$. There exists some $\gamma_*\in(0,1)$ sufficiently small such that for all $\gamma\in(0,\gamma_*)$, the following holds.
+    For any $(x_i^0)_{i\in\llbracket1,n\rrbracket}\in(\R^d)^n$ there exists $x^*\in\conv\{x_i^0\}_{i\in\llbracket1,n\rrbracket}$ such that for every $i\in\llbracket1,n\rrbracket$, particles following \eqref{eq: softmax.ODE} satisfy $x_i^t\to x^*$ as $t\to+\infty$.
+\end{proposition}
+
+The proof follows mutatis mutandis from that of \cite[Proposition 2.1]{geshkovski2024measure}.
+
+
+
+\subsection{A Gumbel-like trick}
+
+
+Instead, we proceed with a different but related idea, which is perhaps even more natural. This idea is motivated by the \emph{Gumbel trick}, which provides a convenient method for sampling from a categorical distribution. 
+
+Concretely, let $(p_1,\ldots,p_n)$ be a categorical distribution over $\llbracket 1, n \rrbracket$, so 
+\begin{equation*}
+ p_i=\frac{e^{s_i}}{\displaystyle\sum_{k=1}^n e^{s_k}} 
+\end{equation*}
+for some scores $(s_1,\ldots,s_n) \in \mathbb{R}^n$. 
+The Gumbel trick relies on the fact that the Gumbel distribution is precisely the noise distribution for which the expected maximum of perturbed scores recovers the log-partition function.
+Specifically, if we draw independent Gumbel random variables $g_i \sim \mathrm{Gumbel}(0,1)$ for each $i \in \llbracket 1, n \rrbracket$, then
+\[
+    \mathbb{E}\left[ \max_{i \in \llbracket 1, n \rrbracket} \bigl( s_i + g_i \bigr) \right]
+    = \log \left( \sum_{i=1}^n e^{s_i} \right).
+\]
+This trick can be used to sample from the categorical distribution by returning $\argmax_{i \in \llbracket 1, n \rrbracket} \bigl( s_i + g_i \bigr),$
+since
+\[
+    \mathbb{P}\left( \argmax_{i \in \llbracket 1, n \rrbracket} (s_i + g_i) = j \right) = p_j.
+\]
+We are impelled to consider the \emph{self-attention process} \(\left\{ (x_1^t,\ldots,x_n^t) \right\}_{t \geq 0}\) defined by
+\begin{equation} \label{eq: softmax.process}
+\begin{cases}
+\mathbb{P} \Bigl( x_i^{t+1} = (1-\gamma) x_i^t + \gamma x_j^t \Bigr)
+= \dfrac{e^{\beta \langle x_i^t, x_j^t \rangle}}{\displaystyle \sum_{j=1}^n e^{\beta \langle x_i^t, x_j^t \rangle}}, \\[10pt]
+x_i^0 = x_i^0.
+\end{cases} \tag{SA$_{\mathbb{P}}$}
+\end{equation}
+Clearly this process is a Markov chain.
+
+Interestingly, even though \eqref{eq: softmax.ODE} converges to a point asymptotically, for certain initial configurations, the system will remain “close” to the hardmax dynamics for a time interval that is at least exponentially large in \( \beta \). This is a manifestation of the so-called \emph{dynamic metastability} or \emph{slow motion} \cite{otto2007slow}, previously proven for the self-attention model on the unit sphere \cite{geshkovski2024dynamic,bruno2024emergence}. A difference on \( \mathbb{R}^d \) is that we can characterize the metastable state explicitly, via the hard-attention dynamics.
+
+
+\subsection{Dynamic metastability}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[scale=0.3]{figures/dominance_cells_k7.pdf}
+    \includegraphics[scale=0.3]{figures/erosion_k7.pdf}
+    \caption{The cone $\mathscr{I}_i(\eta)$ (\emph{\textcolor{green}{left}}) and the eroded cone $\mathscr{I}_i(\eta)\ominus \delta B_1$ (\emph{\textcolor{magenta}{right}}), for $\eta=0.05$ and $\delta=0.02$.}
+    \label{fig: geometric}
+\end{figure}
+
+
+Given a convex polytope \( \mathcal{K} \subset \mathbb{R}^d \) with vertices \( v = \{v_i\}_{i \in \llbracket 1, \kappa \rrbracket} \), recall the definition of the cells
+\[
+\mathscr{C}_i(v) \coloneqq \left\{ x \in \mathcal{K} : \langle v_i - v_j, x \rangle \geq 0 \text{ for all } j \in \llbracket 1, \kappa \rrbracket \right\}.
+\]
+Assuming that \( v_i \in \mathscr{C}_i(v) \setminus \bigcup_{j \neq i} \mathscr{C}_j(v) \), let \( \upsigma : \llbracket 1, n \rrbracket \to \llbracket 1, \kappa \rrbracket \) be the map assigning each \( x_j^0 \) to its corresponding cell, i.e., \( x_j^0 \in \mathscr{C}_{\upsigma(j)}(v) \).
+Given \( A \subset \mathbb{R}^d \) and \( \delta > 0 \), we define the interior erosion of \( A \) by
+\[
+A \ominus \delta B_1 := \left\{ x \in \mathbb{R}^d : x + \delta B_1 \subset A \right\},
+\]
+where \( B_1 \) denotes the closed unit ball centered at the origin.
+Finally, for $\upeta>0$ we define 
+\[
+\mathscr{I}_i(\upeta) := \left\{ x \in \mathcal{K} : \langle v_i - v_j, x \rangle \geq \upeta \text{ for all } j \in \llbracket 1, \kappa \rrbracket \setminus \{i\} \right\}.
+\]
+We are now ready to state the first main result of this section.
+
+\begin{theorem}[Clustering] \label{lem: first.phase} 
+
+Let $\gamma\in(0, 1)$, and $\mathcal{K}\subset\R^d$ a convex polytope with vertices $v_1,\ldots, v_\kappa$ which satisfy 
+\begin{enumerate}
+    \item[i)] For any $i\in\llbracket 1, \kappa\rrbracket$,
+    \begin{equation} \label{eq: hypothesis.polytope}
+    \sup_{x, y\in \mathcal{K}} \arccos\left\langle x-v_i, y-v_i \right\rangle<\frac{\pi}{2};
+    \end{equation}
+    \item[ii)] For all $i,j\in\llbracket 1, \kappa\rrbracket$,  
+    \begin{equation} \label{eq: hypothesis.voronoi}
+    \left\|v_i\right\|=\left\|v_j\right\|.
+    \end{equation}
+    \item[iii)] There exists $c_0>0$ such that
+    \begin{equation} \label{eq: bound.max}
+        \left\langle v_\iota,v_\iota\right\rangle\geq \left\langle v_\iota,v_\ell\right\rangle+c_0\quad \text{ if }\iota\neq \ell\in\llbracket 1,\kappa\rrbracket.
+    \end{equation}
+\end{enumerate}
+Let $n\geq\kappa$.
+Then there exists some $\beta_*>0$ (depending on $n$, and the geometry of $\mathcal{K}$), such that for all $\beta\geq \beta_*$, the following holds. 
+
+Consider any initial configuration $(x_i^0)_{i\in\llbracket 1,n\rrbracket}\in\mathcal{K}^n$ such that 
+\begin{itemize}
+    \item $x_i^0=v_i$ for $i\in\llbracket 1,\kappa\rrbracket$;
+    \item $x_i^0\in \mathcal{I}_{\upsigma(i)}(\beta^{-\frac18})\ominus\beta^{-\frac14}B_1$ for $i\in\llbracket\kappa+1,n\rrbracket$.
+\end{itemize}
+Then 
+\begin{align*}
+    \mathbb{P}\left(\bigcap_{i\in\llbracket 1, \kappa\rrbracket}\left\{x_i^{T_1}\in B(v_i,\beta^{-\frac14})\right\}\cap\bigcap_{j\in\llbracket\kappa+1, n\rrbracket} \left\{x_j^{T_1}\in B(v_{\upsigma(j)},C\uptau)\right\}\right)\geq 1-\beta^{-\frac18}
+\end{align*}
+where $C>1$ is a universal constant, 
+\begin{equation*}
+    \uptau \coloneqq 
+\min_{i \in \llbracket 1, \kappa \rrbracket} \frac{c_0}{2 \max_{j \ne i} \|v_i - v_j\|}
+\wedge 
+\frac{\sqrt{2c_0}}{2}
+\wedge 
+\left( (1 - \gamma) \min_{j \in \llbracket \kappa+1, n \rrbracket} \|x_j^0 - v_{\upsigma(j)}\| \right),
+\end{equation*}
+and
+\begin{equation*}
+    T_1 =\left\lfloor \frac{1}{\log(1-\gamma)}\log\left(\frac{\uptau}{\min_{j\in \llbracket\kappa+1, n\rrbracket}\|x_j^0-v_{\upsigma(j)}\|}\right)\right\rfloor.
+\end{equation*}
+\end{theorem}         
+
+
+The proof can be found in {\bf \Cref{sec: proof.first.phase}}. 
+
+
+\begin{remark}[On \Cref{lem: first.phase}] 
+Before proceeding with the second phase of the dynamics, we provide some comments regarding the setup of \Cref{lem: first.phase}.
+\begin{itemize}[label=\LARGE\textbullet]
+    \item The choice of $\beta^{-\frac14}$ as a radius stems from a bound of the self-interaction probability in \Cref{lem: bound.pii}. All remaining powers of $\beta$ (e.g., $\beta^{-\frac18}$) can be raised up to $\beta^{-\frac14-\epsilon}$ for any $\epsilon>0$---we choose powers of $2$ to ease presentation.
+    \item \eqref{eq: hypothesis.polytope} is a technical assumption that we do not know how to remove. It is only used in \Cref{lem: cone.condition}. \eqref{eq: bound.max} is equivalent to \eqref{eq: vertices.own.cell}.
+    \item The probability in the concluding estimate is only polynomial and not exponential in $\beta^{-1}$ due to (possibly coarse) variance bounds---see \eqref{eq: variance.conditioned}.  
+    \item One can adapt the arguments from the proof of \Cref{lem: first.phase} to show convergence of \eqref{eq: softmax.process} toward~\eqref{eq: hardmax.dynamics.V_ae} and/or~\eqref{eq: hardmax.ode}.
+    To obtain~\eqref{eq: hardmax.dynamics.V_ae}, let both $\beta \to +\infty$ and $\uptau \to 0$. However, note that as $\uptau$ approaches zero, the time $T_1$, which depends on $\uptau$, tends to infinity.
+    To recover the ODE, an additional time rescaling is needed as $\gamma \to 0$ (specifically, we introduce a rescaled time variable $s = \gamma t$).
+\end{itemize}    
+\end{remark}
+
+
+
+%{\color{red} Comment on choice of $\beta$ powers, the proof and differences with Friedlin-Wentzell, why there is not an exponentially small probability, what is the relevance of the assumptions on the vertices, why do we need constant key-query. Similarities then, using the latter theorem, with Otto and Reznikov.}
+
+
+
+
+After \Cref{lem: first.phase}, we enter the second phase which is summarized in the following theorem.
+
+
+\begin{theorem}[Metastability] \label{lem: metastab.1}
+    Consider the setup of $\mathcal{K}$ as in \Cref{lem: first.phase}. There exists some $\varepsilon_*>0$ such that the following holds.
+    
+    Consider any initial configuration $(x_i^0)_{i\in\llbracket 1, n\rrbracket}\in\mathcal{K}^n$ such that 
+    $$x_i^0\in B(v_{\upsigma(i)}, C\uptau)$$ 
+    for all $i\in\llbracket1,n\rrbracket$.
+    For $i\in\llbracket1,\kappa\rrbracket$, let $\mu_i$ denote the number of points in the ball around $v_i$:
+    \begin{equation*}
+        \mu_{i}\coloneqq\#\{j\in \llbracket 1, n\rrbracket: x_j^0\in B(v_{i},C\uptau)\}.
+    \end{equation*}
+    For $i\in\llbracket1,\kappa\rrbracket$, relabel all the points $x_\ell^0$ as $x_{ji}^0$ if $x_\ell^0\in B(v_i, C\uptau)$. 
+    Then for any $\varepsilon\in(0,\varepsilon_*)$ and $\gamma\in(0, 1)$ such that $\varepsilon/\gamma \geq 2\mathsf{d}(\mathcal{K})$, the random variable
+    \begin{align*}
+        T_2\coloneqq\inf\Big\{t\geq 0&\colon x_{ji}^t\notin \conv\{x_{ji}^{0}\}_{j\in\llbracket 1,\mu_i\rrbracket}+B(0,\varepsilon)\\
+        &\quad\text{ for some } (i,j)\in\llbracket 1, \kappa\rrbracket\times\llbracket 1,\mu_i\rrbracket\Big\}.
+    \end{align*}
+    is such that for all $t>1$, 
+    \begin{equation} \label{eq: metastability.bound}
+       \mathbb{P}(T_2\geq t)\geq 1-\exp\left(\left(1+\frac{\varepsilon}{\gamma}\right)\log\left(\frac{\gamma}{\varepsilon}t\right)+\left(1+\frac{\varepsilon}{\gamma}\right)\log n -\beta\frac{c_0}{2}\frac{\varepsilon}{\gamma}\right).
+    \end{equation}
+\end{theorem}
+
+The proof can be found in {\bf \Cref{sec: proof.lem.metastab.1}}. 
+
+To ensure $\mathbb{P}(T_2 \geq t)$ is close to $1$, we must have
+\[
+\beta \gg \left(1 + \frac{\varepsilon}{\gamma} \right) \left( \log\left( \frac{\gamma}{\varepsilon} t \right) + \log n \right).
+\]
+This implies that the metastable time horizon scales exponentially in $\beta$, namely, $t \lesssim \varepsilon\cdot \gamma^{-1}\cdot e^{c \beta}$ for some $c>0$. In terms of steps, the total number of iterations before leaving the metastable state satisfies $t\cdot\gamma^{-1} \lesssim \gamma^{-2}\cdot e^{c \beta}.$
+Thus, for fixed spatial accuracy $\varepsilon$, the metastability lasts for an exponential number of time steps in $\beta$, provided the time-step $\gamma$ is sufficiently small. This reflects a trade-off: smaller $\gamma$ improves stability but slows down the effective time evolution. Since $\uptau$ is fixed by the geometry of the polytope, \eqref{eq: metastability.bound} highlights how the metastability window depends on the interaction between temporal discretization and inverse temperature.
+
+
+
+
+\section{Concluding remarks}
+
+We analyze the hardmax self-attention dynamics \eqref{eq: hardmax.dynamics.V}—the $\beta\to+\infty$ limit of softmax attention—in the regime where the key--query matrix $B^t$ is symmetric and of fixed sign. We further relate this singular-limit model to the finite-$\beta$ dynamics and establish dynamical metastability for the latter. Finally, parts of our discrete-time analysis are instrumental in proving the well-posedness of a singular ODE that arises naturally in the asymptotic study of the continuous-time self-attention model.
+
+Extending our results to non-symmetric key-query matrices $B^t$, and removing the vertex assumptions present throughout \Cref{sec: B.psd}, remain open directions for future work.
+
+
+
+
+\appendix
+
+\section{Proofs}
+
+
+\subsection{Proof of \Cref{thm: fw.cluster}} \label{sec: bach.proof}
+
+\begin{proof}[Proof of \Cref{thm: fw.cluster}]
+Fix \( i \in \llbracket 1, n\rrbracket \), let
+\[
+s^t_i \coloneqq \argmin_{y \in \mathcal{K}^t} \langle B^t_* x^t_i, y \rangle,
+\]
+so that the update becomes
+\[
+x^{t+1}_i = x^t_i + \gamma^t (s^t_i - x^t_i).
+\]
+Expanding \( \mathsf{J}^t(x^{t+1}_i) \) exactly:
+\begin{align*}
+\mathsf{J}^t(x^{t+1}_i)
+&= \frac{1}{2} \left\langle B^t_* \left( x^t_i + \gamma^t (s^t_i - x^t_i) \right), x^t_i + \gamma^t (s^t_i - x^t_i) \right\rangle \\
+&= \mathsf{J}^t(x^t_i) + \gamma^t \left\langle B^t_* x^t_i, s^t_i - x^t_i \right\rangle + \frac{(\gamma^t)^2}{2} \left\langle B^t_* (s^t_i - x^t_i), s^t_i - x^t_i \right\rangle.
+\end{align*}
+By convexity of \(\mathsf{J}^t\) and since \(0 \in \mathcal{K}^t\), we have
+\[
+\mathsf{J}^t(0) = 0 \leq \mathsf{J}^t(y), \quad \forall y \in \mathcal{K}^t,
+\]
+and in particular,
+\[
+\left\langle B^t_* x^t_i, s^t_i - x^t_i \right\rangle \leq -\mathsf{J}^t(x^t_i).
+\]
+Moreover, since \(s^t_i, x^t_i \in \mathcal{K}^t \subseteq \mathcal{K}^0\) and using the hypothesis on \(B^t\), we have
+\[
+\left\langle B^t_* (s^t_i - x^t_i), s^t_i - x^t_i \right\rangle \leq \lambda_{\max}(B^0_*) \mathsf{d}(\mathcal{K}^0)^2.
+\]
+Therefore,
+\[
+\mathsf{J}^t(x^{t+1}_i) \leq \mathsf{J}^t(x^t_i) - \gamma^t \mathsf{J}^t(x^t_i) + \frac{(\gamma^t)^2}{2} \lambda_{\max}(B^0_*) \mathsf{d}(\mathcal{K}^0)^2,
+\]
+which simplifies to
+\[
+\mathsf{J}^t(x^{t+1}_i) \leq (1 - \gamma^t) \mathsf{J}^t(x^t_i) + \frac{(\gamma^t)^2}{2} \lambda_{\max}(B^0_*) \mathsf{d}(\mathcal{K}^0)^2.
+\]
+Now, using the assumption \(B^{t+1}_* \preccurlyeq B^t_*\) and \(\mathcal{K}^{t+1} \subseteq \mathcal{K}^t\), we have
+\[
+\mathsf{J}^{t+1}(x^{t+1}_i) \leq \mathsf{J}^t(x^{t+1}_i),
+\]
+so:
+\[
+\mathsf{J}^{t+1}(x^{t+1}_i) \leq (1 - \gamma^t) \mathsf{J}^t(x^t_i) + \frac{(\gamma^t)^2}{2} \lambda_{\max}(B^0_*) \mathsf{d}(\mathcal{K}^0)^2.
+\]
+Let \(C \coloneqq \frac{1}{2} \lambda_{\max}(B^0_*) \mathsf{d}(\mathcal{K}^0)^2\), and recall \(\gamma^t = \frac{2}{t+2}\). Then
+\[
+\mathsf{J}^{t+1}(x^{t+1}_i) \leq \left(1 - \frac{2}{t+2} \right) \mathsf{J}^t(x^t_i) + \frac{4}{(t+2)^2} C.
+\]
+Define \(a^t \coloneqq (t+1) \mathsf{J}^t(x^t_i)\). Then
+\begin{align*}
+a^{t+1} = (t+2) \mathsf{J}^{t+1}(x^{t+1}_i) &\leq (t+2)\left(1 - \frac{2}{t+2} \right) \frac{a^t}{t+1} + 4C \\
+&= \frac{t}{t+1} a^t + 4C.
+\end{align*}
+Inductively, with \(a^0 = 0\), we obtain
+\[
+a^t \leq 4C t \quad \Rightarrow \quad \mathsf{J}^t(x^t_i) \leq \frac{4C}{t+1},
+\]
+as claimed.
+\end{proof}
+
+
+
+\begin{comment}
+\subsection{Proof of \Cref{prop: trash}} \label{sec: proof.prop.trash}
+
+\begin{proof}[Proof of \Cref{prop: trash}]
+We fix \(i \in \llbracket 1, n \rrbracket\) and estimate, for all \(t \geq 0\),
+\begin{align*}
+\max_{y \in \mathcal{K}^t} \left\langle \nabla \mathsf{J}^t(x^t_i), x^t_i - y \right\rangle
+&= \max_{y \in \mathcal{K}^t} \left\langle \nabla \mathsf{J}^t(x^t_i), x^t_i - \frac{1}{\gamma^t} \left( x^{t+1}_i - (1 - \gamma^t) x^t_i \right) \right\rangle \\
+&= \left\langle \nabla \mathsf{J}^t(x^t_i), \frac{1}{\gamma^t} \left( x^t_i - x^{t+1}_i \right) \right\rangle \\
+&\leq \frac{1}{\gamma^t} \left( \mathsf{J}^t( x^t_i ) - \mathsf{J}^t ( x^{t+1}_i) \right),
+\end{align*}
+where in the first equality we use a rearranged version of  \eqref{HSA}, while the last inequality uses the concavity of \(\mathsf{J}^t\).
+Next, we average over \(t\) to obtain
+\begin{equation}\label{eq:proof.BtND}
+\frac{1}{t} \sum_{s=1}^t \max_{y \in \mathcal{K}^s} \left\langle \nabla \mathsf{J}^s \left( x^s_i \right), x^s_i - y \right\rangle
+\leq \frac{1}{t} \sum_{s=1}^t \frac{1}{\gamma^s} \left( \mathsf{J}^s \left( x^s_i \right) - \mathsf{J}^s ( x^{s+1}_i ) \right).
+\end{equation}
+For every \(s \in \llbracket 1, t \rrbracket\), we have
+\begin{align*}
+\frac{1}{\gamma^s} \mathsf{J}^s \left( x^s_i \right) - \frac{1}{\gamma^{s-1}} \mathsf{J}^{s-1} \left( x^s_i \right)
+&= \left\langle x^s_i, \left( \frac{1}{\gamma^s} B^s - \frac{1}{\gamma^{s-1}} B^{s-1} \right) x^s_i \right\rangle \\
+&= \left\langle x^s_i, \left( \frac{\beta^s}{\gamma^s} B - \frac{\beta^{s-1}}{\gamma^{s-1}} B \right) x^s_i \right\rangle \\
+&= 0,
+\end{align*}
+where the last equality uses the hypothesis on \(\beta^s\) and \(\gamma^s\). This allows us to apply a telescoping sum on the right-hand side of \eqref{eq:proof.BtND}, yielding
+\begin{align*}
+\label{eq:proof.BtND-2}
+\frac{1}{t} \sum_{s=1}^t \frac{1}{\gamma^s} \left( \mathsf{J}^s ( x^s_i ) - \mathsf{J}^s ( x^{s+1}_i ) \right)
+&= \frac{1}{t} \left( \frac{\mathsf{J}^1 \left( x^1_i \right)}{\gamma^1} - \frac{\mathsf{J}^t ( x^{t+1}_i)}{\gamma^t} \right) \\
+&\leq \frac{1}{t} \left( \frac{\mathsf{J}^1 \left( x^1_i \right)}{\gamma^1} - \frac{\inf_{y \in \mathcal{K}^{t+1}} \mathsf{J}^t (y)}{\gamma^t} \right) \\
+&\leq \frac{1}{t} \left( \frac{\mathsf{J}^1 \left( x^1_i \right)}{\gamma^1} - \frac{\inf_{y \in \mathcal{K}^t} \mathsf{J}^t (y)}{\gamma^t} \right),
+\end{align*}
+where the last inequality uses the fact that \(\mathcal{K}^{t+1} \subseteq \mathcal{K}^t\) by \cref{lem:convHullDecreases}.
+We can again use \cref{lem:convHullDecreases} to obtain the following lower bound for the left-hand side of \eqref{eq:proof.BtND}:
+\begin{equation*}
+\frac{1}{t} \sum_{s=1}^t \max_{y \in \mathcal{K}^t} \left\langle \nabla \mathsf{J}^s \left( x^s_i \right), x^s_i - y \right\rangle \leq \frac{1}{t} \left( \frac{\mathsf{J}^1 \left( x^1_i \right)}{\gamma^1} - \frac{\inf_{y \in \mathcal{K}^t} \mathsf{J}^t (y)}{\gamma^t} \right).\qedhere
+\end{equation*}
+\end{proof}    
+\end{comment}
+
+
+\subsection{Proof of \Cref{thm: ode}} \label{sec: proof.thm.ode}
+
+We split the proof in three parts.
+
+\subsubsection*{Part 1. Existence}
+Fix $i\in\llbracket 1, n\rrbracket$ and consider 
+\[
+\begin{cases}
+x_\gamma^{t+1} = (1-\gamma)x_\gamma^t + \gamma \argmax_{y \in \mathcal{K}} \langle Bx_\gamma^t, y \rangle, \\
+x^0_\gamma = x^0_i \in \mathrm{int}(\mathscr{C}_i(v)),
+\end{cases}
+\]
+for $\gamma>0$. Arguing as in the proof of \Cref{thm: exp.fast.polytope}, we gather that 
+\[
+x_\gamma^t \in \mathscr{C}_i(v) \quad \text{for all } t \geq 0.
+\]
+Moreover, the evolution
+\[
+x_\gamma^{t+1} - x_\gamma^t = \gamma (v_i - x_\gamma^t)
+\]
+shows that the sequence $(x_\gamma^t)_{\gamma\geq0}$ moves along the straight line segment from $x^0_i$ toward $v_i$.
+
+We sketch the argument to pass to the continuous limit as $\gamma \to 0$, which is mostly classical. We proceed as is always done for proving the convergence of the Euler method. Namely, we define two types of interpolants: the piecewise constant interpolant
+\[
+\tilde{x}_\gamma(t) \coloneqq x_\gamma^j \quad \text{for } t \in [j\gamma, (j+1)\gamma),
+\]
+and the piecewise affine interpolant
+\[
+\hat{x}_\gamma(t) \coloneqq x_\gamma^j + \frac{t - j\gamma}{\gamma}(x_\gamma^{j+1} - x_\gamma^j) \quad \text{for } t \in [j\gamma, (j+1)\gamma).
+\]
+Since the dynamics take place inside the compact set $\mathcal{K}$, there exists $M>0$ such that
+\[
+\|\tilde{x}_\gamma(t)\|, \, \|\hat{x}_\gamma(t)\| \leq M \quad \text{for all } t \geq 0.
+\]
+Moreover, from the discrete evolution,
+\[
+\left\| \frac{x_\gamma^{t+1} - x_\gamma^t}{\gamma} \right\| = \|v_i - x_\gamma^t\| \leq 2M,
+\]
+so that both $\tilde{x}_\gamma$ and $\hat{x}_\gamma$ are uniformly Lipschitz continuous with Lipschitz constant $2M$ independent of $\gamma$. By the Arzelà–Ascoli theorem, the families $(\tilde{x}_\gamma)_{\gamma\geq0}$ and $(\hat{x}_\gamma)_{\gamma\geq0}$ are relatively compact in $C^0_{\text{loc}}(\R_{\geq0}; \mathbb{R}^d)$. Thus, up to extraction, both interpolants converge uniformly on compact intervals to a continuous curve $x(t)$. 
+Moreover, for the affine interpolant $\hat{x}_\gamma$, we have
+\[
+\dot{\hat{x}}_\gamma(t) = \frac{x_\gamma^{j+1} - x_\gamma^j}{\gamma} = v_i - x_\gamma^j,
+\]
+which is uniformly bounded and converges uniformly to $v_i - x(t)$. Therefore, $\hat{x}_\gamma$ converges strongly in $W^{1,\infty}_{\text{loc}}$ to $x$.
+Passing to the limit, the limiting curve $x$ satisfies the differential equation
+\[
+\dot{x}(t) = v_i - x(t),
+\]
+with initial condition $x(0) = x^0_i$. Thus, the motion follows the straight line joining $x^0_i$ to $v_i$, exponentially approaching $v_i$.
+
+\subsubsection*{Part 2. Uniqueness}
+
+Note that the vector field \( \mathsf{v}:\mathcal{K}^n\mapsto (\mathbb{R}^d)^n\), $\mathsf{v}=(\mathsf{v}^1,...,\mathsf{v}^n)$, in \eqref{eq: hardmax.ode}, defined as
+\begin{equation*}
+    \mathsf{v}^i(x)\coloneqq\argmax_{y\in \{x_j\}_{j\in \llbracket 1,n\rrbracket}}\left\langle Bx_i,y\right\rangle-x_i,
+\end{equation*}
+satisfies
+\[
+\left\| \mathsf{v}\right\|_{L^\infty(\mathcal{K}^n;(\mathbb{R}^{d})^n)} \leq 2\mathsf{d}(\mathcal{K}).
+\]
+Define
+\[
+\delta := \min_{j\in\llbracket1,n\rrbracket} \dist\left(x_j^0, \partial \mathscr{C}_j(v) \cap  \bigcup_{k\in \mathrm{neigh}(j)} \mathscr{C}_k(v) \right).
+\]
+(Recall the definition of the neighbor vertices in \eqref{eq: neigh}.)
+Then, any solution to \eqref{eq: hardmax.ode} satisfies
+\[
+x_j(t) \in \mathscr{C}_{\upsigma(j)}(v) \hspace{1cm} \text{ for } (t,j) \in \left[0, \frac{\delta}{2\mathsf{d}(\mathcal{K})} \right]\times \llbracket 1, n \rrbracket.
+\]
+This means that, on the time interval \([0, \frac{\delta}{2\mathsf{d}(\mathcal{K})}] \), equation \eqref{eq: hardmax.ode} reduces to
+\begin{equation}\label{eq: hardmax.reduction}
+    \dot{x}_j(t) = v_{\upsigma(j)} - x_j(t).
+\end{equation}
+By standard Cauchy–Lipschitz theory, the solution to \eqref{eq: hardmax.reduction} is unique and given by
+\begin{equation}\label{eq: solution.short}
+    x_j(t) = (1 - e^{-t})v_{\upsigma(j)} + e^{-t}x_{j}(0), \hspace{1cm} \text{ for } t \in \left[0, \frac{\delta}{2\mathsf{d}(\mathcal{K})} \right].
+\end{equation}
+Now, define
+\[
+\delta_j := \min_{t \in \mathbb{R}_{\geq0}} \dist\left(x_j(t), \partial \mathscr{C}_{\upsigma(j)}(v) \cap  \bigcup_{k \in \mathrm{neigh}(\upsigma(j))} \mathscr{C}_k(v) \right) > 0,
+\]
+where \( x_j(t) \) is the extension of the curve in \eqref{eq: solution.short} to the positive real line. This minimum is positive since \eqref{eq: solution.short} is a convex combination of \( x_j(0) \) and \( v_{\upsigma(j)} \).
+We can now set \( \delta^* = \min_{j} \delta_j \) and repeat the argument on the time interval
+\[
+\left[ \frac{\delta}{2\mathsf{d}(\mathcal{K})}, \frac{\delta}{2\mathsf{d}(\mathcal{K})} + \frac{\delta^*}{2\mathsf{d}(\mathcal{K})} \right],
+\]
+with the solution again given by \eqref{eq: solution.short} on this interval. By the definition of \( \delta^* \), we can iterate this argument \emph{ad infinitum}, thus obtaining uniqueness for any time interval.
+
+\subsubsection*{Part 3. Continuity with respect to data}
+    
+Consider $\tilde{x}_0^i=x_i^0+\Delta_i$ with $\|\Delta_i\|\leq \varepsilon$.
+    
+\begin{claim}\label{cl: stab.cell}
+    There exists $\varepsilon_*>0$ such that for all $\varepsilon\in (0,\varepsilon_*)$ and $i\in \llbracket1,n\rrbracket$,
+    \begin{equation*}
+        \langle B \tilde{x}_i^0,\tilde{v}_{\upsigma(i)}\rangle>\langle B \tilde{x}_i^0, y\rangle\quad \text{ for all } y\in \left\{\tilde{x}_i^0\right\}_{i\in\llbracket 1,n\rrbracket}\setminus\left\{\tilde{v}_{\upsigma(i)}\right\}.
+    \end{equation*}
+\end{claim}
+
+\begin{proof}[Proof of \Cref{cl: stab.cell}]
+        
+Compute
+    \begin{equation*}
+        \langle B \tilde{x}_i^0,\tilde{v}_{\upsigma(i)}\rangle\geq  \langle B x_i^0,v_{\upsigma(i)}\rangle-C_1(B)\left(\varepsilon+\varepsilon^2\right),
+    \end{equation*}
+    and, for any $y\neq \tilde{v}_{\upsigma(i)}$,
+    \begin{equation*}
+        \langle B \tilde{x}_i^0, y\rangle\leq  \langle B x_i^0,y\rangle+C_2(B)\left(\varepsilon+\varepsilon^2\right).
+    \end{equation*}
+    We find
+    $$ 
+    \langle B \tilde{x}_i^0,\tilde{v}_{\upsigma(i)}\rangle- \langle B \tilde{x}_i^0, y\rangle\geq \langle B x_i^0,v_{\upsigma(i)}\rangle-\langle B x_i^0,y\rangle+O(\varepsilon).
+    $$
+    Note that the first term of the right hand side is positive by uniqueness of the $\argmax$ of the unperturbed problem, therefore, there exists some small enough $\varepsilon_*>0$ for which the right hand side is positive.
+\end{proof}
+    
+Therefore, for $\varepsilon$ small enough, the dynamics for $x_i$ simplify to
+\[
+\dot{x}_i = \tilde{v}_{\upsigma(i)} - x_i, \quad x_i(0) = \tilde{x}_i^0,
+\]
+since $\tilde{x}_i^0$ lies in the region where $\tilde{v}_{\upsigma(i)}$ is the unique maximizer. Viewing $\tilde{v}_{\upsigma(i)}$ as a fixed parameter, we note that the equation is linear with constant coefficients. By standard continuity results for ODEs with respect to parameters and initial conditions, the resulting trajectory depends continuously on the perturbation, and thus remains close to the unperturbed one.\qed
+
+
+ 
+
+
+
+\subsection{Proof of \Cref{lem: first.phase}} \label{sec: proof.first.phase} \label{sec: proof.lem.first.phase}
+
+The proof is split in four steps.
+
+\subsection*{Step 1. Non-entry time}
+
+Consider the random variable
+\begin{equation*} 
+    d_{ij}^t\coloneqq\left\|x_j^t-v_{i}\right\|,
+\end{equation*}
+where $x_j^t$ corresponds to a realization of the process emanating from an initial particle $x_j^0$ lying in the cell $\mathscr{C}_i(v)$.
+In this first step, we look to show that
+\begin{equation} \label{eq: aprior.bound.vertex}
+    d_{ij}^t\geq(1-\gamma)^td_{ij}^0 \hspace{1cm }\text{ with probability 1}.
+\end{equation}
+From this we will deduce an estimate of the time up to which the particle $x_j^t$ cannot enter a ball centered at the vertex of the cell in which it lies.
+
+We use the following purely geometric fact.
+
+\begin{claim} \label{lem: cone.condition}
+Let $i\in\llbracket 1, n\rrbracket$. Then
+    \begin{equation*}
+        \argmin_{y\in \mathcal{K}} \left\|(1-\gamma)x+\gamma y-v_{i}\right\|=v_{i}, \hspace{1cm} \forall x\in \mathcal{K}.
+    \end{equation*}
+\end{claim}
+
+\begin{proof}[Proof of \Cref{lem: cone.condition}]
+    Let 
+    \begin{align*}
+     \overrightarrow{(xy)_\gamma}&\coloneqq(1-\gamma)x+\gamma y \\
+     \overrightarrow{(xv_i)_\gamma}&\coloneqq(1-\gamma)x+\gamma v_i.
+    \end{align*}
+    Using $\|A-B\|^2=\|A\|^2+\|B\|^2-2\|A\|\|B\|\cos\angle(A,B)$, we have
+    \begin{align*}
+        \left\|\overrightarrow{(xy)_\gamma}-v_i\right\|^2 - \left\|\overrightarrow{(xv_i)_\gamma}-v_i\right\|^2 &= \left\|\overrightarrow{(xv_i)_\gamma}-\overrightarrow{(xy)_\gamma}\right\|^2 \\
+        &-2\left\|\overrightarrow{(xv_i)_\gamma}-\overrightarrow{(xy)_\gamma}\right\|\left\|\overrightarrow{(xy)_\gamma}-v_i\right\|\cos(\pi-\theta) 
+    \end{align*}
+    where $\theta=\angle(x-v_i, y-v_i)$. The right-hand side is positive if and only if 
+    \begin{equation*}
+        \frac{\gamma\left\|y-v_i\right\|}{2(1-\gamma)\left\|x-v_i\right\|}=\frac{\left\|\overrightarrow{(xv_i)_\gamma}-\overrightarrow{(xy)_\gamma}\right\|}{2\left\|\overrightarrow{(xy)_\gamma}-v_i\right\|}>\cos(\pi-\theta)
+    \end{equation*}
+    which holds if $\theta<\pi/2$, thus holds by \eqref{eq: hypothesis.polytope}. 
+\end{proof}
+
+Note that
+\begin{align*}
+    \left\|x_j^{t+1}-v_{i}\right\|&=\left\|(1-\gamma)x_j^t+\gamma x_\ell^t-v_{i}\right\| &\text{ with probability  } p_{j\to\ell}^t\\
+    &\geq \left\|(1-\gamma)x_j^t+\gamma v_{i}-v_{i}\right\| &\text{ with probability }1,
+\end{align*}
+where the second inequality holds due to \Cref{lem: cone.condition}, and where
+\begin{equation*}
+    p_{j\to\ell}^t\coloneqq\frac{e^{\beta\langle x_j^t,x_{\ell}^t \rangle}}{\displaystyle\sum_{\iota=1}^n e^{\beta\langle x_j^t,x_{\iota}^t \rangle}}.      
+\end{equation*}
+We can repeat the above argument: with probability $1$, 
+\begin{align*}
+    \left\|x_j^{t+1}-v_{i}\right\| &\geq \left\|(1-\gamma)x_j^t+\gamma v_{i}-v_{i}\right\|\\
+    &\geq \min_{y\in \mathcal{K}} \left\|(1-\gamma)((1-\gamma)x_j^{t-1}+\gamma y)+\gamma v_{i}-v_{i} \right\|\\
+    &=(1-\gamma)\min_{v\in \mathcal{K} } \left\| (1-\gamma)x_j^{t-1}+\gamma v-v_{i} \right\| \\
+    &=(1-\gamma)^2 \left\| x_j^{t-1}-v_{i} \right\|,
+\end{align*}
+where in the last equality we use \Cref{lem: cone.condition}. Iterating yields \eqref{eq: aprior.bound.vertex}.
+
+Define
+\begin{equation} \label{eq: a.priori.time}
+    T_{1ji}\coloneqq\left\lfloor\frac{1}{\log (1-\gamma)}\log\left(\frac{\uptau}{\|x_j^0-v_{i}\|}\right) \right\rfloor.
+\end{equation}
+We recall that 
+\begin{equation} \label{eq: tau}
+    \uptau\coloneqq \min_{i\in\llbracket 1, \kappa\rrbracket}\frac{c_0}{2\max_{j\neq i}\|v_i-v_j\|}\wedge \frac{\sqrt{2c_0}}{2}.
+\end{equation}
+As a consequence of \eqref{eq: aprior.bound.vertex}, 
+\begin{equation*}
+    \mathbb{P}\left(x_{j}^t\notin B(v_{i},\uptau)\right)=1\hspace{1cm}\text{ for }t\in \llbracket 0,T_{1ji}\rrbracket.
+\end{equation*}
+Consider
+\begin{align*}
+    T_1&\coloneqq\min_{\substack{j\in\llbracket \kappa+1,n\rrbracket \\ i\in\llbracket 1,\kappa\rrbracket}} T_{1ji}\\
+    &=\left\lfloor \frac{1}{\log(1-\gamma)}\log\left(\frac{\uptau}{\min_{j\in\llbracket \kappa+1, n\rrbracket}\left\|x_j^0-v_{\upsigma(j)}\right\|}\right)\right\rfloor;
+\end{align*}
+the last equality follows from \eqref{eq: hypothesis.voronoi} and \Cref{prop: voronoi}. 
+One has
+\begin{equation*}
+    \mathbb{P}\left(x_{j}^t\notin B(v_{i},\uptau)\right)=1 \hspace{1cm} \text{ for }t\in \llbracket 0,T_{1}\rrbracket, \text{ for all }j\neq i\text{ and }i\in \llbracket 1, \kappa\rrbracket.
+\end{equation*}
+           
+
+\subsection*{Step 2. Up to the non-entry time, vertices barely move}
+
+
+
+Fix $i\in \llbracket 1, \kappa\rrbracket$ and $t\in\llbracket 0, T_1\rrbracket$, and define the random variable
+\begin{equation} \label{eq: Mit}
+    M_i^t\coloneqq\#\left\{s\in \llbracket 1,t\rrbracket \colon x_i^s\neq x_i^{s-1}\right\}.
+\end{equation}
+Recalling that the increments of the process \eqref{eq: softmax.process} are bounded by $\gamma\mathsf{d}(\mathcal{K})$, and that $x_i^0=v_i$, we have
+\begin{equation*}
+    \mathbb{P}\left(x_i^t\in B(v_i,\beta^{-\frac14})\, \bigg|\, M_i^t<\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right)=1.
+\end{equation*}
+Hence
+\begin{align*}\label{eq: bound.by.count}
+    &\mathbb{P}\left(x_i^t\in B(v_i,\beta^{-\frac14})\right)\nonumber\\
+    &=\mathbb{P}\left(x_i^t\in B(v_i,\beta^{-\frac14})\,\bigg|\,M_i^t<\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right)\mathbb{P}\left(M_i^t<\frac{\beta^{—\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right)\nonumber\\
+    &+\mathbb{P}\left(x_i^t\in B(v_i,\beta^{-\frac14})\,\bigg|\,M_i^t\geq\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right)\mathbb{P}\left(M_i^t\geq\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right)\nonumber\\
+    &\geq\mathbb{P}\left(M_i^t<\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right).
+\end{align*}
+To lower bound the last probability, we use 
+
+\begin{claim}\label{lem: bound.pii} 
+There exists $\beta_*>0$ such that for $t\in\llbracket 0, T_1\rrbracket$ and $i\in\llbracket 1, n\rrbracket$ and $\beta\geq\beta_*$, conditioned on the event 
+$$\left\{M_i^t<\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\},$$ 
+we have 
+    \begin{equation*}
+        p_{i\to i}^t\geq 1-ne^{-\beta\uptau/4}.
+    \end{equation*}
+\end{claim}
+
+\begin{proof}[Proof of \Cref{lem: bound.pii}]
+    Since we condition on $M_i^t<\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}$, we have $x_i^t\in B(v_i,\beta^{-\frac14})$ with probability $1$. 
+    Furthermore, since $t\in \llbracket 0,T_1\rrbracket$, $x_j^t\notin B(v_i,\uptau)$. 
+    Take an arbitrary $y\in B(v_i,\beta^{-\frac14})$  and $\zeta\in B(v_i,\uptau)^c\cap\mathcal{K}$. 
+    
+    We separately consider the cases $\zeta\in \mathscr{C}_i(v)\cap B(v_i,\uptau)^c$ and $\zeta\notin \mathscr{C}_i(v)$. Let us start by $\zeta\in \mathscr{C}_i(v)\cap B(v_i,\uptau)^c$. Then
+    \begin{equation*}
+        \uptau^2\leq \|v_i-\zeta\|^2=\|v_i\|^2+\|\zeta\|^2-2\langle \zeta,v_i\rangle;
+    \end{equation*}
+    so
+    \begin{equation*}
+        \uptau^2\leq \|v_i\|^2+\|\zeta\|^2-2\langle \zeta,v_i\rangle.
+    \end{equation*} 
+    Consequently            
+    \begin{equation} \label{eq: bound.tau}
+        \langle v_i,\zeta\rangle\leq \frac{1}{2}\|v_i\|^2+\frac{1}{2}\|\zeta\|^2-\frac{\uptau^2}{2}\leq \|v_i\|^2-\frac{\uptau^2}{2}
+    \end{equation}
+    where the last inequality stems from $\zeta\in \mathscr{C}_i(v)$ and so $\|w\|\leq \|v_i\|$. 
+    Indeed, $\zeta \in \mathscr{C}_i(v)$ implies $\langle \zeta,v_i\rangle\geq \langle \zeta,\zeta\rangle$, whilst $v_i\in \mathscr{C}_i(v)$ by \eqref{eq: bound.max} whereupon we gather $\langle \zeta,v_i\rangle\leq \langle v_i,v_i\rangle$.
+    
+    We move to the other case: fix $\zeta\in \mathcal{K}\setminus \mathscr{C}_i(v)$ and consider the set 
+    \begin{equation*}
+    \mathscr{S}\coloneqq \conv(\mathcal{K}\setminus \mathscr{C}_i(v)).    
+    \end{equation*}
+    Because of the choice of $\uptau$ in \eqref{eq: tau}, we have $\mathscr{S}\cap B(v_i,\uptau)=\varnothing$. We also have
+    \begin{equation*}
+        \max_{\zeta\in \mathcal{K}\setminus \mathscr{C}_i(v)}\langle \zeta,v_i\rangle\leq  \max_{\zeta\in\mathscr{S}}\langle \zeta,v_i\rangle.
+    \end{equation*}
+    Let $\zeta_*\in\mathscr{S}$ be the maximizer. Since $\mathscr{S}$ is a convex polytope, 
+    \begin{equation*}
+        \zeta_*=\sum_{j\neq i } m_jv_j+\sum_{k=1}^{P} m_{k}v_{k},\hspace{1cm}\text{ with }\sum_{j\neq i}m_j+\sum_{k=1}^P m_k=1
+    \end{equation*}
+    where $\{v_{k}\}_{k\in[P]}$ are the new vertices in $\mathscr{S}$ that lie on the boundary of $\mathscr{C}_i(v)$. Then, owing to \eqref{eq: bound.tau} and  \eqref{eq: bound.max} we have
+    \begin{align*}
+        \langle \zeta_*,v_i\rangle &=\sum_{j\neq i} m_j\langle v_j,v_i\rangle+\sum_{k=1}^P m_{k}\langle v_{k},v_i\rangle\\
+        &\leq  (\|v_i\|^2-c_0)  \sum_{j\neq i} m_j+\left(\|v_i\|^2-\frac{\uptau^2}{2}\right)\sum_{k=1}^Pm_{k}\langle v_{k},v_i\rangle\\
+        &\leq\max\left\{ \|v_i\|^2-c_0 , \,\|v_i\|^2-\frac{\uptau^2}{2}\right\}.
+    \end{align*}
+    By \eqref{eq: tau} we also have $(\|v_i\|^2-c_0) \leq (\|v_i\|^2-\uptau^2/2)$, therefore
+    \begin{equation}\label{eq: upper.bound.self}
+        \langle \zeta,v_i\rangle\leq \|v_i\|^2-\frac{\uptau^2}{2}\hspace{1cm} \text{ for }\omega\in \mathcal{K}\setminus B(v_i,\uptau).
+    \end{equation}                
+    On the other hand, $y\in B(v_i,\beta^{-\frac14})$, hence $y=v_i+\Delta$ for some $\| \Delta \| \leq \beta^{-\frac14}$, and satisfies
+    \begin{equation} \label{eq: bound.delta}
+        \langle y,y\rangle\geq \|v_i\|^2-2\mathsf{d}(\mathcal{K})\beta^{-\frac14}-\beta^{-\frac12}.
+    \end{equation}
+    Combining with \eqref{eq: upper.bound.self}, we have that
+    \begin{equation}\label{eq: bound.tau.delta}
+        \langle y,\zeta\rangle=\langle  v_i,\zeta\rangle+\langle \Delta, \zeta\rangle\leq {\color{black} \|v_i\|^2-\frac{\uptau^2}{2}+\beta^{-\frac14}\mathsf{d}(\mathcal{K})}. 
+    \end{equation}
+    Finally, gathering \eqref{eq: bound.delta} and \eqref{eq: bound.tau.delta} we find
+    \begin{equation}\label{eq: y.against.omega}
+        \langle y,y\rangle-\langle y,\zeta\rangle\geq {\color{black} \frac{\uptau^2}{2} -3\mathsf{d}(\mathcal{K})\beta^{-\frac14}-\beta^{-\frac12} }.
+    \end{equation}
+    Thus for $\beta$ large enough, using \eqref{eq: y.against.omega}, we have 
+    \begin{align*}
+        p_{i\to i}^t&=\frac{e^{\beta\langle x_i^t,x_i^t\rangle}}{\displaystyle\sum_{j=1}^n e^{\beta\langle x_i^t,x_j^t\rangle}}=\frac{1}{\displaystyle 1+\sum_{j\neq i} e^{\beta(\langle x_i^t,x_j^t\rangle-\langle x_i^t,x_i^t\rangle)}}\geq \frac{1}{1+ (n-1) e^{\beta\uptau/4}}\\
+        &\geq 1-ne^{-\beta\uptau/4}.\qedhere
+    \end{align*}
+\end{proof}
+    Set 
+    \begin{equation} \label{eq: bound.p}
+        p=p(\beta)\coloneqq ne^{-\beta\uptau/4}.
+    \end{equation}
+    Using \Cref{lem: bound.pii}, we show that 
+    \begin{align} \label{eq: stochastic.dominance}
+        \mathbb{P}\left(M^t_i<\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right)&\geq \sum_{m=0}^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\rfloor} \mathrm{Bin}(m,t,p)\\
+        &=\sum_{m=0}^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\rfloor} \begin{pmatrix}
+                    t\\
+                    m
+        \end{pmatrix}(1-p)^{t-m}p^m \nonumber \\
+        &=1- \sum_{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\rfloor}^t \begin{pmatrix}
+                    t\\
+                    m
+        \end{pmatrix}(1-p)^{t-m}p^m\nonumber,
+    \end{align}
+    where $\mathrm{Bin}(m,t,p)$ denotes the usual Binomial distribution. Inequality \eqref{eq: stochastic.dominance} follows from the following claim.
+
+
+    \begin{claim}\label{cl: stochastic.dominance}    
+    Let $\{ b^s \}_{s=0}^t$ be independent Bernoulli random variables with parameters $\{ p^s \}_{s=0}^t$. Assume that $p^s \geq p$ for all $s \in \llbracket 0, t\rrbracket$, and define
+    \[
+        S = \sum_{s=0}^t b^s.
+    \]
+    Then, for all $\xi \in \mathbb{R}$, one has
+    \[
+    \mathbb{P}(S \leq \xi) \leq \mathbb{P}(\mathrm{Bin}(t+1, p) \leq \xi).
+    \]
+    \end{claim}
+
+            
+\begin{proof}[Proof of \Cref{cl: stochastic.dominance}]
+    
+    Let $y^0, \dots, y^t$ be i.i.d. Bernoulli random variables with parameter $p$, and define
+    $$
+    B = \sum_{s=0}^t y^t \sim \mathrm{Bin}(t+1,p).
+    $$
+    To prove the result, we introduce i.i.d.\ uniform random variables $u^0, \dots, u^t$ on $[0,1]$, for which it holds that
+    \begin{equation*}
+        b^s = \mathbf{1}_{\{u^s \leq p^s\}},  \quad  y^s = \mathbf{1}_{\{u^s \leq p\}}, \quad \forall s\in \llbracket 0, t\rrbracket.
+    \end{equation*}
+    Since $p^s \geq p$, we have $\{u^s \leq p\} \subseteq \{u^s \leq p^s\}$, hence $b^s \geq y^s$ a.s. in $s$ and therefore, 
+    $$
+        S = \sum_{s=0}^t b^s \geq \sum_{s=0}^t y^s = B \quad \text{a.s.}
+    $$
+    We just need to check that $S \geq B$ a.s. implies the monotonicity for the cumulative density functions, that is,
+    $$
+        \mathbb{P}(S\leq \xi)\leq\mathbb{P}(B\leq \xi).
+    $$
+    Indeed, fix $\xi \in \mathbb{R}$ and define the events
+    $$
+        C = \{ \omega : S(\omega) \leq \xi \}, \quad D = \{ \omega : B(\omega) \leq \xi \}.
+    $$
+    Let $E = \{ \omega : S(\omega) < B(\omega) \}$. Since $S \geq B$ a.s., we have $\mathbb{P}(E) = 0$. Now, if $S(\omega) \leq \xi$ and $S(\omega) \geq B(\omega)$, then $B(\omega) \leq \xi$ as well, and thus $C \setminus D \subseteq E$. This implies that $\mathbb{P}(C \setminus D) = 0$ and we obtain
+    $$
+        \mathbb{P}(S \leq \xi) = \mathbb{P}(C) = \mathbb{P}(C \cap D) +\mathbb{P}(C \setminus D) \leq \mathbb{P}(D) = \mathbb{P}(B \leq \xi),
+    $$
+    as desired.
+\end{proof}
+
+    Since
+    \begin{equation*}
+        \sum_{m = \left\lfloor\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\rfloor}^t 
+        \begin{pmatrix}
+                    t\\
+                    m
+        \end{pmatrix}(1-p)^{t-m}p^m\leq p^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\rfloor}2^t
+    \end{equation*}
+    we conclude that
+    \begin{equation} \label{eq: bound.prob.ball}
+        \mathbb{P}\left(x_i^t\in B(v_i,\beta^{-\frac14})\right)\geq 1-p^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})}\right\rfloor}2^t\hspace{1cm}\text{ for } (t, i)\in\llbracket 0, T_1\rrbracket \times \llbracket 1, \kappa\rrbracket.
+    \end{equation}
+    Due to the form of $p$, this already yields one part of the statement, should $\beta$ be large enough.
+
+
+
+            
+
+            
+\subsection*{Step 3. Probability that an interior point drifts away from its origin}
+
+    We proceed similarly in bounding
+    \begin{align*}
+        \mathbb{P}\Bigg(x_j^t\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\,\bigg|\, & x_j^0\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\ominus\beta^{-\frac14}B_1,\, \\
+        &x_{i}^t\in B(v_{i}^0,\beta^{-\frac14}),\, \text{ for all } i\in \llbracket 1,\kappa\rrbracket\Bigg)
+    \end{align*}
+    for $t\in \llbracket 0, T_1\rrbracket$ and $j\in\llbracket \kappa+1, n\rrbracket$.
+    We prove and use a couple of facts. The first one is purely geometric.
+
+
+\begin{claim} \label{lem: geometry}
+    Fix $i\in\llbracket1,\kappa\rrbracket$. For any $\eta>0$, $x\in \mathscr{I}_i(\eta)$ and $z\in\mathcal{K}\setminus B(v_i,\uptau)$, we have
+    \[
+    \langle x, z \rangle \leq \langle x, v_i \rangle - \frac{\upeta\uptau}{\mathsf{d}(\mathcal{K})}.
+    \]
+\end{claim}
+
+\begin{proof}[Proof of \Cref{lem: geometry}]
+    Any point \( z \in \mathcal{K} \) can be written as
+    \[
+    z = \sum_{j=1}^\kappa \lambda_j v_j, \quad \text{where } \lambda_j \geq 0, \quad \sum_{j=1}^\kappa \lambda_j = 1,
+    \]
+thus
+\[
+\langle x, z \rangle = \sum_{j=1}^k \lambda_j \langle x, v_j \rangle = \langle x, v_i \rangle - \sum_{j \neq i} \lambda_j \langle x, v_i - v_j \rangle.
+\]
+Since \( x \in \mathscr{I}_i(\eta) \), we have 
+\[
+\langle x, z \rangle \leq \langle x, v_i \rangle - \eta \sum_{j \neq i} \lambda_j = \langle x, v_i \rangle - \eta (1 - \lambda_i).
+\]
+Then
+\[
+\|z - v_i\| = \left\| \sum_{j \neq i} \lambda_j (v_j - v_i) \right\| \leq \sum_{j \neq i} \lambda_j \|v_j - v_i\| \leq \mathsf{d}(\mathcal{K})  (1 - \lambda_i).
+\]
+As \( \|z - v_i\| \geq \uptau \), we have $1 - \lambda_i \geq \frac{\uptau}{\mathsf{d}(\mathcal{K})}$, and substituting into the earlier bound yields the claim.
+\end{proof}
+
+We crucially need
+    
+\begin{claim} \label{lem: bound.pjphi(j)}  
+    There exists $\beta_*>0$ such that for $t\in\llbracket 0, T_1\rrbracket$, conditioned on 
+    $$
+    \left\{ x_i^t\in B(v_i,\beta^{-\frac14}) \text{ for all } i\in\llbracket 1, \kappa\rrbracket \right\}
+    ,
+    $$ 
+    we have that
+    \begin{equation*}
+        p_{j\to\upsigma(j)}^t\geq 1-ne^{-\beta^{\frac78}\uptau/2}.
+    \end{equation*}
+\end{claim}
+
+            
+\begin{proof}[Proof of \Cref{lem: bound.pjphi(j)}]
+    Fix $x_j\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})$.
+    For $y\in B(v_{\upsigma(j)},\beta^{-\frac14})$, as $y=v_{\upsigma(j)}+\Delta$ with $\| \Delta\| \leq \beta^{-\frac14}$, we have
+    \begin{equation} \label{eq: bound.delta.2}
+        \langle x_j,y\rangle\geq\langle x_j,v_{\upsigma(j)}\rangle -\beta^{-\frac14}\|x_j\|\geq \langle x_j,v_{\upsigma(j)}\rangle -\beta^{-\frac14} \mathsf{d}(\mathcal{K}).
+    \end{equation}    
+    On the other hand, by virtue of \Cref{lem: geometry}, we have 
+    \begin{equation} \label{eq: bound.tau.2}
+        \left\langle x_j, z \right\rangle\leq\left\langle x_j,v_{\upsigma(j)}\right\rangle-\uptau\beta^{-\frac18}
+    \end{equation}
+    for all $z\notin B(v_{\upsigma(j)},\uptau)^c\cap\mathcal{K}$. 
+    Using \eqref{eq: bound.delta.2} and \eqref{eq: bound.tau.2} we obtain
+    \begin{equation*}
+        \langle x_j, y \rangle-\left\langle x_j,z\right\rangle\leq -\uptau\beta^{-\frac18}+\beta^{-\frac14}\mathsf{d}(\mathcal{K}),
+    \end{equation*}
+    which implies that for $\beta$ large enough,
+    \begin{equation*}
+        \langle x_j, \omega \rangle-\langle x_j,z\rangle\leq -\beta^{-\frac18}\frac{\uptau}{2}.
+        \end{equation*}
+    This implies
+    \begin{equation*}
+        p^t_{j\to\upsigma(j)}\geq 1-ne^{-\beta^{\frac78}\uptau/2},
+    \end{equation*}
+    as desired.
+\end{proof}
+Set 
+\begin{equation*} \label{eq: alpha}
+    \widetilde{p}\coloneqq ne^{-\beta^{\frac78}/\uptau/2}.
+\end{equation*}
+Following the same arguments as in the previous step, we  can deduce
+
+\begin{align*}
+    \mathbb{P}\Bigg(x_j^t\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\,\bigg|\, &x_j^0\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\ominus\beta^{-\frac14}B_1,\\ 
+    & x_{i}^t\in B(v_{i},\beta^{-\frac14}),\, \text{ for all } i\in \llbracket 1,\kappa\rrbracket\Bigg)\\
+    \geq 1-\widetilde{p}^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\,\mathsf{d}(\mathcal{K})}\right\rfloor}2^t,
+\end{align*}
+and using \eqref{eq: bound.prob.ball} we also obtain
+\begin{align} \label{eq: bound.prob.cell}
+    &\mathbb{P}\left(x_j^t\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\,\bigg| \, x_j^0\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\ominus\beta^{-\frac14}B_1\right) \nonumber\\
+    &\qquad\qquad \geq \mathbb{P}\Bigg( x_j^t\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\,\bigg|\, x_j^0\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\ominus\beta^{-\frac14}B_1, \nonumber\\
+    &\qquad\qquad\qquad\qquad x_{i}^t\in B(v_{i},\beta^{-\frac14})\,\, \text{for all } i\in \llbracket 1,\kappa\rrbracket \Bigg) \nonumber\\
+    &\qquad\qquad\quad \, \mathbb{P}\left( x_{i}^t\in B(v_{i},\beta^{-\frac14}) \text{ for all } i\in \llbracket 1,\kappa\rrbracket \right) \nonumber\\
+    &\qquad\qquad\geq \left(\widetilde{p}^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\,\mathsf{d}(\mathcal{K})}\right\rfloor} 2^t\right)
+    \left(1 - \kappa p^{\left\lfloor\frac{\beta^{-\frac14}}{\gamma\,\mathsf{d}(\mathcal{K})}\right\rfloor} 2^t\right).
+\end{align}
+
+
+
+\subsection*{Step 4. Reaching a ball centered at the vertex}
+    
+    Here we look to estimate
+    \begin{equation*}
+        \mathbb{P}\left( x_j^{T_1}\in B\left(v_{\upsigma(j)},C\uptau\right)\setminus B\left(v_{\upsigma(j)},\uptau\right) \, \bigg| \, \Omega \right)
+    \end{equation*}
+    for some numerical $C>1$ to be determined later, where
+    \begin{align*}
+        \Omega\coloneqq\Bigg\{& x_i^t\in B\left(v_i,\beta^{-\frac14}\right)\;\; \forall i\in\llbracket 1, \kappa\rrbracket, \\ 
+        &x_j^t\in \mathscr{I}_{\upsigma(j)}(\beta^{-\frac18})\;\; \forall j\in\llbracket \kappa+1,n\rrbracket,\; \forall t\in \llbracket 0, T_1\rrbracket\Bigg\}.
+    \end{align*}
+    To simplify notation in this step, all expectations, variances, and probabilities are conditioned on $\Omega$ without explicit mention. However, we emphasize that the probabilities can be estimated directly using \eqref{eq: bound.prob.ball} and \eqref{eq: bound.prob.cell}.
+
+
+    \subsubsection*{Step 4.1. Expectation of the contraction}
+
+    By \Cref{lem: cone.condition}, \Cref{lem: bound.pii}, and \Cref{lem: bound.pjphi(j)},
+\begin{equation} \label{eq: exp.lower}
+    \hspace{-0.75cm} d_{ij}^{t+1} \geq (1-\gamma)d_{ij}^t \hspace{0.5cm} \text{with probability } 1,
+\end{equation}
+while
+\begin{equation} \label{eq: upper.bound.expectation.1}
+    d_{ij}^{t+1} \leq (1-\gamma)(d_{ij}^t - \beta^{-\frac14}) \hspace{1cm} \text{with probability at least } 1-p,
+\end{equation}
+and
+\begin{equation} \label{eq: upper.bound.expectation.2}
+    \hspace{-0.3cm} d_{ij}^{t+1} \leq d_{ij}^t + \gamma\,\mathsf{d}(\mathcal{K}) \hspace{1cm} \text{with probability at most } p,
+\end{equation}
+where $p = p(\beta)$ is as in \eqref{eq: bound.p}.
+
+Indeed, \eqref{eq: upper.bound.expectation.2} follows from the bound $\|x_j^t\| \leq \mathsf{d}(\mathcal{K})$. 
+
+To justify \eqref{eq: upper.bound.expectation.1}, fix $x \in \mathcal{K} \setminus B(v_i, \beta^{-\frac14})$. Then
+\begin{align*}
+    \min_{v \in B(v_i, \beta^{-\frac14})} \|(1-\gamma)x + \gamma v - v_i\|
+    &= \min_{v \in B(v_i, \beta^{-\frac14})} \|(1-\gamma)(x - v_i) + \gamma(v - v_i)\| \\
+    &= \min_{w \in B(0, \beta^{-\frac14})} \|(1-\gamma)z + \gamma w\|.
+\end{align*}
+Since $z \notin B(0, \beta^{-\frac14})$, the minimum is attained at $w = \beta^{-\frac14} \frac{z}{\|z\|}$, yielding
+\begin{equation*}
+    \left\|(1-\gamma)z + \gamma\beta^{-\frac14} \frac{z}{\|z\|}\right\| 
+    = \frac{1}{\|z\|} \| ((1-\gamma)\|z\| + \gamma \beta^{-\frac14}) z \|
+    = (1-\gamma)\|z\| + \gamma \beta^{-\frac14}.
+\end{equation*}
+Reversing the change of variables, we obtain
+\begin{equation*}
+    d_{ij}^{t+1} \leq (1-\gamma)d_{ij}^t + \gamma \beta^{-\frac14} \hspace{1cm} \text{with probability at least } 1-p.
+\end{equation*}
+Combining \eqref{eq: exp.lower}, \eqref{eq: upper.bound.expectation.1}, and \eqref{eq: upper.bound.expectation.2}, we find that
+\begin{align} \label{eq: expectation.bound}
+    (1-\gamma)^t d_{ij}^0 &\leq \mathbb{E}\left[d_{ij}^t\right]\nonumber\\
+    &\leq 
+    ((1-p)(1-\gamma) + p)^t d_{ij}^0 \nonumber \\
+    &+\sum_{s=0}^t ((1-p)(1-\gamma) + p)^s \left( p \gamma\mathsf{d}(\mathcal{K}) - (1-p)(1-\gamma)\beta^{-\frac14} \right).
+\end{align}
+
+    \subsubsection*{Step 4.2. Bounding the variance}
+
+We want to bound the variance of $d_{ij}^{t+1}$. To do so, we express the variance of $d_{ij}^{t+1}$ in terms of the variance of $d_{ij}^{t}$ using the law of total variance:
+\begin{equation*}
+    \mathrm{Var}\left( d_{ij}^{t+1} \right)
+    = \mathbb{E}\left[ \mathrm{Var}\left( d_{ij}^{t+1} \mid d_{ij}^t \right) \right]
+    + \mathrm{Var}\left( \mathbb{E}\left[ d_{ij}^{t+1} \mid d_{ij}^t \right] \right).
+\end{equation*}
+We first address the first term by noting that
+\begin{equation*}
+    \mathrm{Var}\left( d_{ij}^{t+1} \mid d_{ij}^t \right)
+    = \mathbb{E}\left[ \left( d_{ij}^{t+1} \right)^2 \mid d_{ij}^t \right]
+    - \mathbb{E}\left[ d_{ij}^{t+1} \mid d_{ij}^t \right]^2.
+\end{equation*}
+Letting $p = p(\beta)$ be as in \eqref{eq: bound.p}, we have
+\begin{align*}
+    \mathbb{E}\left[ \left( d_{ij}^{t+1} \right)^2 \mid d_{ij}^t \right]
+    &\leq \left[ (1-p)(1-\gamma)^2 + p \right] \left( d_{ij}^t \right)^2 \\
+    &+\Big[ 2(1-\gamma)\gamma(1-p) + 2p \gamma\mathsf{d}(\mathcal{K}) \Big] d_{ij}^t \\ 
+    &+ \left[ (1-p) \gamma^2 \beta^{-\frac12} + p \gamma^2 \mathsf{d}(\mathcal{K})^2 \right].
+\end{align*}
+On the other hand, by the same arguments as in \Cref{lem: cone.condition}, we have
+\begin{equation*}
+    \mathbb{E}\left[ d_{ij}^{t+1} \mid d_{ij}^t \right] \geq (1-\gamma) d_{ij}^t.
+\end{equation*}
+Hence,
+\begin{align} \label{eq: variance.conditioned}
+    \mathrm{Var}\left( d_{ij}^{t+1} \mid d_{ij}^t \right)
+    &\leq p\gamma(2 - \gamma)\left( d_{ij}^t \right)^2 \nonumber\\
+    &+ 2\gamma\left[ (1-\gamma)\beta^{-\frac14} (1-p) + p \mathsf{d}(\mathcal{K}) \right] d_{ij}^t \nonumber \\
+    &+  (1-p) \gamma^2 \beta^{-\frac12} + p\gamma^2\mathsf{d}(\mathcal{K})^2.
+\end{align}
+Therefore,
+\begin{align} \label{eq: variance.first.term.bound}
+    \mathbb{E}\left[ \mathrm{Var}\left( d_{ij}^{t+1} \mid d_{ij}^t \right) \right]
+    &\leq p \gamma (2 - \gamma) \mathbb{E}\left[ \left( d_{ij}^t \right)^2 \right]\nonumber
+    \\
+    &+ 2 \gamma \left[ (1-\gamma)\beta^{-\frac14} (1-p) + p \mathsf{d}(\mathcal{K}) \right] \mathbb{E}\left[ d_{ij}^t \right] \nonumber \\
+    &+ (1-p) \gamma^2 \beta^{-\frac12} + p\gamma^2 \mathsf{d}({\mathcal{K}})^2.
+\end{align}
+We now address the second term:
+\begin{equation*}
+    \mathrm{Var}\left( \underbrace{ \mathbb{E}\left[ d_{ij}^{t+1} \mid d_{ij}^t \right] }_{ \coloneqq \varphi } \right)
+    = \mathbb{E}\left[ \varphi^2 \right]
+    - \mathbb{E}\left[ \varphi \right]^2.
+\end{equation*}
+Proceeding similarly, we find
+\begin{align*}
+    &\mathbb{E}\left[ \varphi^2 \right]\\
+    &\leq \left[ p^2 + (1-p)^2 (1-\gamma)^2 + 2p(1-p)(1-\gamma) \right] \mathbb{E}\left[ \left( d_{ij}^t \right)^2 \right] \\
+    &+ \left[ 2p^2 \gamma\mathsf{d}(\mathcal{K}) + 2(1-p)^2 (1-\gamma) \gamma \beta^{-\frac14} + 2p(1-p)(\gamma\beta^{-\frac14} + \gamma\mathsf{d}(\mathcal{K})) \right] \mathbb{E}\left[ d_{ij}^t \right] \\
+    &+ \left[p^2\gamma\mathsf{d}({\mathcal{K}})^2 + 2p(1-p)\gamma^2 \beta^{-\frac14}\mathsf{d}(\mathcal{K}) + (1-p)^2 \gamma^2 \beta^{-\frac12} \right],
+\end{align*}
+while
+\begin{equation*}
+    \mathbb{E}\left[ \varphi \right]^2
+    \geq (1-\gamma)^2\mathbb{E}\left[ d_{ij}^t \right]^2.
+\end{equation*}
+Thus, 
+\begin{align}\label{eq: second.variance}
+    &\mathrm{Var}\left[ \varphi \right]\nonumber\\
+    &\leq \left[ p^2 + (1-p)^2 (1-\gamma)^2 + 2p(1-p)(1-\gamma) \right] \mathbb{E}\left[ \left( d_{ij}^t \right)^2 \right] \nonumber \\
+    &- (1-\gamma)^2 \mathbb{E}\left[ d_{ij}^t \right]^2 \nonumber \\
+    & + \left[ 2p^2 \gamma\,\mathsf{d}(\mathcal{K}) + 2(1-p)^2 (1-\gamma)\gamma \beta^{-\frac14} + 2p(1-p)(\gamma\beta^{-\frac14} + \gamma\,\mathsf{d}(\mathcal{K})) \right] \mathbb{E}\left[ d_{ij}^t \right] \nonumber \\
+    & + \left[ p^2 \gamma\,\mathsf{d}(\mathcal{K})^2 + 2p(1-p) \gamma^2 \beta^{-\frac14} \mathsf{d}(\mathcal{K}) + (1-p)^2 \gamma^2 \beta^{-\frac12} \right].
+\end{align}
+Combining \eqref{eq: variance.first.term.bound} and \eqref{eq: second.variance}, and using the inequality
+\[
+    a \mathbb{E}\left[ x^2 \right] - b  \mathbb{E}[x]^2
+    \leq b \, \mathrm{Var}[x] + (a-b) \mathbb{E}\left[ x^2 \right],
+\]
+along with the bounds $(1-\gamma) \leq 1$, $(1-p) \leq 1$, and $\mathbb{E}\left[ d_{ij}^t \right] \leq \mathsf{d}(\mathcal{K})$, we obtain
+\begin{align*}
+    &\mathrm{Var}\left[ d_{ij}^{t+1} \right] \\
+    &\leq (1-\gamma)^2 \, \mathrm{Var}\left[ d_{ij}^t \right] \\
+    &\quad+ p \left[ p + (p - 2)(1-\gamma)^2 + 2(1-p)(1-\gamma) + \gamma(2-\gamma) \right] \mathbb{E}\left[ d_{ij}^t \right]^2 \\
+    &\quad+ \beta^{-\frac14} \left[ 3\gamma\,\mathsf{d}(\mathcal{K}) + \gamma^2 + 2\gamma\beta^{-\frac14} + 2\gamma^2 \beta^{-\frac14} \right] \\
+    &\quad+ p \Big[ \mathsf{d}(\mathcal{K})^2 + 2\gamma\,\mathsf{d}(\mathcal{K})^2 + 2p \gamma\,\mathsf{d}(\mathcal{K})^2 + 2\gamma \beta^{-\frac14} \mathsf{d}(\mathcal{K}) + 2\gamma\,\mathsf{d}(\mathcal{K})^2 \\
+    &\quad+ p \gamma\,\mathsf{d}(\mathcal{K}) + 2\gamma^2 \beta^{-\frac14} \mathsf{d}(\mathcal{K}) + \gamma^2 \mathsf{d}(\mathcal{K})^2 \Big] \\
+    &\leq (1-\gamma)^2 \, \mathrm{Var}\left[ d_{ij}^t \right] + C_0 p + C_1 \beta^{-\frac14},
+\end{align*}
+where $C_0$ and $C_1$ depend on $h, \mathsf{d}(\mathcal{K}), \beta$, and $p$ as in the inequality above. Furthermore, $C_0$ and $C_1$ remain uniformly bounded as $\beta \to +\infty$, and $\gamma \to 0$.
+All in all, 
+\begin{equation*}
+    \mathrm{Var}\left[ d_{ij}^{t+1} \right]
+    \leq (1-\gamma)^{2t} \mathrm{Var}\left[ d_{ij}^1 \right]
+    + \sum_{s=0}^t (1-\gamma)^{2s} \left( C_0 p + C_1 \beta^{-\frac14} \right).
+\end{equation*}
+
+
+
+    \subsubsection*{Step 4.3. Concentration}
+            
+By Chebyshev's inequality, we have
+\begin{align}\label{eq: bound.prob.chebyshev}
+    &\mathbb{P}\left( \left| d_{ij}^t - \mathbb{E}\left[ d_{ij}^t \right] \right| \geq \varepsilon \right)\nonumber\\
+    &\quad\leq \frac{ \mathrm{Var}\left[ d_{ij}^t \right] }{ \varepsilon^2 } \nonumber \\
+    &\quad\leq \frac{ (1-\gamma)^{2t} \mathrm{Var}\left[ d_{ij}^1 \right] + \displaystyle\sum_{s=0}^t (1-\gamma)^{2s} \left( C_0 p + C_1 \beta^{-\frac14} \right) }{ \varepsilon^2 } \nonumber \\
+    &\quad\leq \frac{ \mathrm{Var}\left[ d_{ij}^1 \right] + t \left( C_0 p + C_1 \beta^{-\frac14} \right) }{ \varepsilon^2 },
+\end{align}
+and
+\begin{align*}
+    &\mathrm{Var}\left[ d_{ij}^1 \right] \\
+    &\leq p \gamma (2 - \gamma) \mathsf{d}(\mathcal{K})^2
+    + \left( 2\gamma\,\mathsf{d}(\mathcal{K}) + \gamma^2 \beta^{-\frac14} \right) \beta^{-\frac14}
+    + \left( 2\gamma\,\mathsf{d}(\mathcal{K})^2 + \gamma^2 \mathsf{d}(\mathcal{K})^2 \right) p,
+\end{align*}
+where the inequality follows similarly to \eqref{eq: variance.conditioned}, replacing\footnote{Note that in the law of total variance, the second term is absent since $d_{ij}^0$ is fixed. Therefore, $\mathbb{E}\left[ d_{ij}^1 \mid d_{ij}^0 \right]$ is not a random variable.} $d_{ij}^t$ by $d_{ij}^0$.
+From \eqref{eq: expectation.bound}, we obtain
+\begin{align*}
+    (1-\gamma)^t d_{ij}^0
+    \leq \mathbb{E}\left[ d_{ij}^t \right]
+    \leq (1 + \gamma p)^t d_{ij}^0
+    + t \left[ p \gamma\,\mathsf{d}(\mathcal{K}) + (1-p)(1-\gamma) \beta^{-\frac14} \right].
+\end{align*}
+Evaluating at
+\[
+    t = T_1 = \left\lfloor\frac{ 1 }{ \log(1-\gamma) }\log\left( \frac{\uptau}{\min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0} \right)\right\rfloor,
+\]
+ we obtain, for $\beta$ large enough,
+\begin{align*} 
+    \frac{ \uptau \, d_{ij}^0}{ \min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0} 
+    \leq \mathbb{E}\left[ d_{ij}^t \right] 
+    &\leq \left( \frac{ \uptau }{\min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0 } \right)^{ 1 + O(p) } d_{ij}^0 \\
+    &\qquad + T_1 \left( p \gamma\,\mathsf{d}(\mathcal{K}) + \beta^{-\frac14} \right ) \\
+    &\leq (1 + O(p)) \frac{ \uptau \, d_{ij}^0}{ \min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0 } \\
+    &\qquad    + T_1 \left( p \gamma\,\mathsf{d}(\mathcal{K}) + \beta^{-\frac14} \right ).
+\end{align*}
+Since \eqref{eq: hypothesis.voronoi} holds, we know by \eqref{prop: voronoi} that the cells are Voronoi cells. Therefore, the minimum in \eqref{eq: a.priori.time} is attained for some pair $(\ell, \upsigma(\ell))$. Fix
+$\ell \in \llbracket \kappa+1, n\rrbracket$
+to be the minimizer of \eqref{eq: a.priori.time}. 
+Let 
+\begin{equation*}
+    C\coloneqq \max_{i\in\llbracket 1, n\rrbracket}\max_{j\in\llbracket \kappa+1,n\rrbracket}\frac{d_{ij}^0}{\min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0}.
+\end{equation*}
+
+    
+    \subsubsection*{Step 4.4. Conclusion}
+
+Gathering \eqref{eq: bound.prob.ball}, \eqref{eq: bound.prob.cell}, and \eqref{eq: bound.prob.chebyshev}, we obtain
+\begin{equation*}\label{eq: interval}
+    d_{ij}^{T_1} \in 
+    \left[
+        \frac{ \uptau \, d_{ij}^0 }{ \min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0} ,
+        \frac{ \uptau \, d_{ij}^0}{ \min_{\ell\in\llbracket \kappa+1, n\rrbracket} d_{\ell\upsigma(\ell)}^0} 
+        + O\left( T_1 p \right)
+        + O( T_1 \beta^{-\frac14})
+        + \varepsilon
+    \right]
+\end{equation*}
+for all $j \in \llbracket \kappa+1, n\rrbracket,$ with probability at least
+\begin{align*}
+    &\mathbb{P}\left(
+        \bigcap_{j\in\llbracket \kappa+1,n\rrbracket} 
+        \left\{ x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau\right)\right\} 
+        \
+    \right)\\
+    &\geq\mathbb{P}\left(
+        {\bigcap_{j\in\llbracket \kappa+1,n\rrbracket}} 
+        \left\{x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)\right\}
+        \,\Big|\, \Omega
+    \right)
+    \mathbb{P}(\Omega)\\
+    &{=\mathbb{P}\left(
+        {\bigcap_{j\in\llbracket \kappa+1,n\rrbracket}} 
+        \left\{x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)\right\}
+        \cap  \Omega.
+    \right)}
+\end{align*}
+{Note that the event in the last expression is precisely the event in the statement of the theorem.} Now,
+\begin{align*}
+    &\mathbb{P}\left(
+        {\bigcap_{j\in\llbracket \kappa+1,n\rrbracket}}\left\{ 
+        x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)\right\}
+        \,\Big|\, \Omega
+    \right)
+    \mathbb{P}(\Omega) \nonumber \\
+    &=\left(1-\mathbb{P}\left(
+        \bigcup_{j\in\llbracket\kappa+1, n\rrbracket}        \left\{ x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)\right\}
+        \,\Big|\, \Omega
+    \right)\right)
+    \mathbb{P}(\Omega) \nonumber\\
+    &\geq\left(1-(n-\kappa)\max_{j\in \llbracket \kappa+1,n\rrbracket }\mathbb{P}\left(
+        x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)
+        \,\Big|\, \Omega
+    \right)\right)
+    \mathbb{P}(\Omega). \nonumber\\
+    \end{align*}
+    Using \eqref{eq: bound.prob.chebyshev} with $t=T_1$,  we obtain a lower bound for 
+    $$\mathbb{P}\left(
+        x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)
+        \,\Big|\, \Omega
+    \right).
+    $$ 
+    At the same time, we can obtain a lower bound for $\mathbb{P}(\Omega)$ by \eqref{eq: bound.prob.cell} and \eqref{eq: bound.prob.ball}, ending up with
+    \begin{align} \label{eq: final.low.bound}
+    &\mathbb{P}\left(
+        {\bigcap_{j\in\llbracket \kappa+1,n\rrbracket}} 
+        \left\{
+        x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)\right\}
+        \,\Big|\, \Omega
+    \right)
+    \mathbb{P}(\Omega) \nonumber \\
+    &\geq \left(
+        1 - {(n-\kappa) }\frac{ O\left( T_1 p \right) + O( T_1 \beta^{-\frac14}) }{ \varepsilon^2 }
+    \right)\mathbb{P}(\Omega)\nonumber\\
+    &\geq \left(
+        1 - {(n-\kappa) }\frac{ O\left( T_1 p \right) + O( T_1 \beta^{-\frac14}) }{ \varepsilon^2 }\right) \left( 1 - \widetilde{p}^{ \frac{ \beta^{-\frac14} }{ \gamma\,\mathsf{d}(\mathcal{K}) } } 2^{T_1} \right)^{ n - \kappa }
+        \left( 1 - \kappa p^{ \frac{ \beta^{-\frac14} }{ \gamma\,\mathsf{d}(\mathcal{K}) } } 2^{T_1} \right).
+\end{align}
+For $\beta$ large enough, expanding $\mathbb{P}(\Omega)$, we obtain
+\begin{align*} \label{eq: final.up.bound}
+    1 - \mathbb{P}(\Omega)
+    &\leq 1-\left( 1 - \widetilde{p}^{ \frac{ \beta^{-\frac14} }{ \gamma\,\mathsf{d}(\mathcal{K}) } } 2^{T_1} \right)^{ n - \kappa }\left( 1 - \kappa p^{ \frac{ \beta^{-\frac14} }{ \gamma\,\mathsf{d}(\mathcal{K}) } } 2^{T_1} \right)\nonumber\\
+    &\lesssim 1-\left( 1 - (n-\kappa)\widetilde{p}^{ \frac{ \beta^{-\frac14} }{ \gamma\,\mathsf{d}(\mathcal{K}) } } 2^{T_1} \right)
+        \left( 1 - \kappa p^{ \frac{ \beta^{-\frac14} }{ \gamma\,\mathsf{d}(\mathcal{K}) } } 2^{T_1} \right)\nonumber\\
+    &\lesssim (n - \kappa) \exp\left( -\beta^{\frac78}\frac{\uptau}{2}\frac{ \beta^{-\frac14} }{ \gamma\mathsf{d}(\mathcal{K}) } + \log(2) T_1 \right) \nonumber
+    \\ 
+    &\quad + \kappa  \exp\left( -\beta\frac{\uptau}{2} \frac{ \beta^{-\frac14} }{ \gamma\mathsf{d}(\mathcal{K}) } + \log(2) T_1 \right) \nonumber \\
+    &\lesssim n\wedge (n-\kappa) \exp\left( -\beta^{\frac58}\frac{ \uptau }{ 2\gamma\mathsf{d}(\mathcal{K}) } + O(T_1) \right)\nonumber\\
+    &= \exp\left( -\beta^{\frac58}\frac{ \uptau }{2\gamma\mathsf{d}(\mathcal{K}) } + O(T_1) + 2 \log(n\wedge (n-\kappa))-O(1)\right).
+\end{align*}
+All in all,
+\begin{align*}
+   &\hspace{-1cm}\mathbb{P}\left(
+        \bigcap_{j\in\llbracket\kappa+1,n\rrbracket}\left\{ 
+        x_j^{T_1} \in B\left( v_{\upsigma(j)}, C \uptau \right)
+        \setminus B\left( v_{\upsigma(j)}, \uptau \right)\right\}
+    \right)\\
+    \geq 
+         1 &- (n-\kappa) \frac{ O\left( T_1 p \right) + O( T_1 \beta^{-\frac14}) }{ \varepsilon^2} \\
+    &-\exp\left( -\beta^{\frac58}\frac{ \uptau }{2\gamma\mathsf{d}(\mathcal{K}) } + O(T_1) + 2 \log(n\wedge (n-\kappa))-O(1)\right).
+\end{align*}
+Choosing $\varepsilon=\beta^{-\frac{1}{32}}$, we can take $\beta$ large enough to obtain the bound in the statement of the theorem. This concludes the proof. \qed
+
+
+            
+
+
+\begin{remark}\label{rem: Chernoff}
+We can improve \eqref{eq: bound.prob.ball} by applying a Chernoff inequality for the binomial distribution. Fix 
+\[ \alpha \coloneqq \left\lfloor \frac{\beta^{-\frac14}}{\gamma\mathsf{d}(\mathcal{K})} + 1 \right\rfloor 
+\] 
+and \( \lambda > 0 \). Then,
+\begin{equation*}
+    \mathbb{P}\left( \mathrm{Bin}(t, p) \geq \alpha \right)
+    = \mathbb{P}\left( e^{\lambda \, \mathrm{Bin}(t, p)} \geq e^{\lambda \alpha} \right).
+\end{equation*}
+By Markov's inequality, we obtain
+\begin{equation*}
+    \mathbb{P}\left( \mathrm{Bin}(t, p) \geq \alpha \right)
+    \leq e^{-\lambda \alpha} \, \mathbb{E}\left[ e^{\lambda \, \mathrm{Bin}(t, p)} \right].
+\end{equation*}
+At the same time, since the binomial is the sum of \( t \) independent Bernoulli random variables, denoted \( X_s \sim \mathrm{Bern}(p) \) for \( s = 1, \dots, t \), we compute:
+\begin{align*}
+    \mathbb{E}\left[ e^{\lambda \, \mathrm{Bin}(t, p)} \right]
+    &= \mathbb{E}\left[ e^{\lambda \sum_{s=1}^t X_s} \right]
+    = \mathbb{E}\left[ \prod_{s=1}^t e^{\lambda X_s} \right]
+    = \left( \mathbb{E}\left[ e^{\lambda \, \mathrm{Bern}(p)} \right] \right)^t \\
+    &= \left( 1 - p + p e^{\lambda} \right)^t,
+\end{align*}
+where we used independence in the last equality of the first line.
+
+We choose \( \lambda = \log\left( \alpha(tp)^{-1} \right) \), assuming \( \alpha > tp \), so that \( \lambda > 0 \). This leads to
+\begin{equation}\label{eq: shanov.entropy.ineq}
+    \mathbb{P}\left( \mathrm{Bin}(t, p) \geq \alpha \right)
+    \leq e^{ -\log\left( \frac{\alpha}{tp} \right) \alpha } \left( 1 - p + \frac{\alpha}{t} \right)^t
+    \leq  \left( \frac{tp}{\alpha} \right)^{\alpha} e^{\alpha}.
+\end{equation}
+Therefore, the final inequality yields
+\begin{equation*} \label{eq: bound.prob.ball.alternative}
+        \mathbb{P}\left( x_i^t \in B( v_i, \beta^{-\frac14}) \right)
+        \geq 1 - \left( \frac{e t p}{\left\lfloor \frac{\beta^{-\frac14}}{\gamma\,\mathsf{d}(\mathcal{K})} + 1 \right\rfloor} \right)^{\left\lfloor \frac{\beta^{-\frac14}}{\gamma\,\mathsf{d}(\mathcal{K})} + 1 \right\rfloor}
+\end{equation*}
+for $(t,i) \in \llbracket 0, T_1 \rrbracket\times \llbracket 1, n \rrbracket$,
+whenever $\left\lfloor \beta^{-\frac14}(\gamma\mathsf{d}(\mathcal{K}))^{-1}\right\rfloor + 1> pt$.
+\end{remark}
+
+
+
+\subsection{Proof of \Cref{lem: metastab.1}} \label{sec: proof.lem.metastab.1}
+
+We henceforth denote
+\begin{equation*}
+    \mathfrak{B}_\ell(\varepsilon) \coloneqq \conv\left\{x_{i\ell}^0\right\}_{i\in\llbracket1,\mu_\ell\rrbracket}+B(0,\varepsilon).
+\end{equation*}
+We begin with the following crucial fact.
+
+\begin{claim} \label{cl: group.cluster.bound}
+Conditioning on the event
+    \[
+\left\{  x_{i\ell}^t \in \mathfrak{B}_{\ell}(\varepsilon) \text{ for all } (\ell,i)\in\llbracket 1,\kappa\rrbracket\times\llbracket 1,\mu_\ell\rrbracket \right\},
+\]
+where, $\mu_\ell\in\llbracket 1, n\rrbracket$ denotes the number of points in the cell $\mathscr{C}_\ell(v)$, fix \(\ell \in \llbracket 1, \kappa \rrbracket\) and \(i \in \llbracket 1, \mu_\ell \rrbracket\). We have
+\begin{align*}
+p_{(i\ell)\to\ell}^t
+\coloneqq \sum_{j=1}^{\mu_\ell} \frac{e^{\beta \langle x_{i\ell}^t, x_{j\ell}^t \rangle}}{\displaystyle \sum_{m=1}^\kappa \sum_{k=1}^{\mu_m} e^{\beta \langle x_{i\ell}^t, x_{km}^t\rangle}} \geq 1 - \left(n - \mu_\ell\right){\mu_\ell} e^{-\lambda\beta},
+\end{align*}
+where $\lambda=c_0-4\mathsf{d}(\mathcal{K})(\varepsilon+\uptau)-2(\varepsilon+\uptau)^2$.
+\end{claim}
+
+
+        
+\begin{proof}[Proof of \Cref{cl: group.cluster.bound}] 
+First, note that 
+\begin{equation*}
+    \langle x_{i\ell}^t, x_{j\ell}^t \rangle \geq \langle v_{\ell}, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2.
+\end{equation*}
+Hence,
+\begin{align} \label{eq: star}
+    \frac{e^{ -\beta \left( \langle v_{\ell}, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right) }}{e^{ -\beta \left( \langle v_{\ell}, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right) }}
+    &\sum_{j=1}^{\mu_\ell} \frac{e^{\beta \langle x_{i\ell}^t, x_{j\ell}^t \rangle}}{\displaystyle\sum_{m=1}^{\kappa} \sum_{k=1}^{\mu_m} e^{\beta \langle x_{i\ell}^t, x_{km}^t \rangle}} \nonumber \\
+    &= \sum_{j=1}^{\mu_\ell} \frac{e^{\beta \langle x_{i\ell}^t, x_{j\ell}^t \rangle - \beta \left( \langle v_{\ell}, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)}}{\mathscr{Z}}
+\end{align}
+where
+\begin{align*}
+    \mathscr{Z} &\coloneqq \sum_{k=1}^{\mu_\ell} e^{\beta \langle x_{i\ell}^t, x_{k\ell}^t \rangle - \beta \left( \langle v_{\ell}, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)} \\
+    &+\sum_{\substack{m=1\\ m \neq \ell}}^{\kappa} \sum_{k=1}^{\mu_m} e^{\beta \langle x_{i\ell}^t, x_{km}^t \rangle - \beta \left( \langle v_\ell, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)}.
+\end{align*}
+Since \( \langle v_i, v_i\rangle \geq \left\langle v_i, v_\ell \right\rangle + c_0 \) with \( c_0 > 0 \) for any \( \ell \neq i \), we have $x_{i\ell}^t = v_{\ell} + y_{i\ell}^t$ with $\|y_{i\ell}^t\| \leq \varepsilon + \uptau$, and similarly $x_{km}^t = v_{m} + y_{km}^t$ with $\|y_{km}^t\| \leq \varepsilon + \uptau$. Hence,
+\begin{align*}
+    \langle x_{i\ell}^t, x_{km}^t \rangle &= \langle v_{\ell}, v_{m} \rangle + \langle x_{i\ell}^t, v_{m} \rangle + \langle x_{km}^t, v_{\ell} \rangle + \langle y_{i\ell}^t, y_{km}^t \rangle \\
+    &\leq \langle v_{\ell}, v_{m} \rangle + 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) + (\varepsilon + \uptau)^2 \\
+    &\leq \langle v_\ell,v_\ell\rangle + 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) + (\varepsilon + \uptau)^2 - c_0.
+\end{align*}
+Therefore,
+\begin{equation*}
+    \langle x_{i\ell}^t, x_{km}^t \rangle - \langle v_\ell, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \leq -c_0, \quad \text{ for } m \neq \ell.
+\end{equation*}
+Consequently, we can lower bound \eqref{eq: star} by
+\begin{align*}
+    &\sum_{j=1}^{\mu_\ell} \frac{e^{\beta \langle x_{i\ell}^t, x_{j\ell}^t \rangle - \beta \left( \langle v_\ell,v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)}}{\displaystyle \sum_{k=1}^{\mu_\ell} e^{\beta \langle x_{i\ell}^t, x_{k\ell}^t \rangle - \beta \left( \langle v_\ell,v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)} + (n - \mu_\ell) e^{-\beta c_0}} \nonumber \\
+    &\geq \left(1 + \frac{(n - \mu_\ell) e^{-c_0\beta}}{ \displaystyle \sum_{k=1}^{\mu_\ell} e^{\beta \langle x_{i\ell}^t, x_{k\ell}^t \rangle - \beta \left( \langle v_\ell, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)}}\right)^{-1} \nonumber \\
+    &\geq 1 - \frac{(n - \mu_\ell) e^{-c_0\beta}}{ \displaystyle \sum_{k=1}^{\mu_\ell} e^{\beta \langle x_{i\ell}^t, x_{k\ell}^t \rangle - \beta \left( \langle v_\ell, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)}}. 
+\end{align*}
+We finally bound
+\begin{equation*}
+    \langle x_{i\ell}^t, x_{k\ell}^t \rangle - \left( \langle v_\ell, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right) \geq -4\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - 2(\varepsilon + \uptau)^2,
+\end{equation*}
+which yields
+\begin{align*}\label{eq: low.bound.2phase}
+    p_{(i\ell)\to\ell}^t&\geq 1 -  \frac{(n - \mu_\ell) e^{-c_0 \beta}}{\displaystyle \sum_{k=1}^{\mu_\ell} e^{\beta \langle x_{i\ell}^t, x_{k\ell}^t \rangle - \beta \left( \langle v_\ell, v_\ell\rangle - 2\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - (\varepsilon + \uptau)^2 \right)}}\nonumber \\
+    &\geq 1 - (n - \mu_\ell) \mu_\ell \exp\left(-\beta \left( c_0 - 4\mathsf{d}(\mathcal{K})(\varepsilon + \uptau) - 2(\varepsilon + \uptau)^2 \right) \right).\qedhere
+\end{align*}
+\end{proof}
+
+
+Proceeding similarly to Steps 1 and 2 of \Cref{sec: proof.first.phase}, we deduce that, with probability 1,
+\begin{equation*}
+    T_2 \geq \left\lfloor \frac{\varepsilon}{\gamma\mathsf{d}(\mathcal{K})} \right\rfloor.
+\end{equation*}
+Fix \( t_0 \coloneqq \left\lfloor \varepsilon (\gamma\mathsf{d}(\mathcal{K}))^{-1} \right\rfloor \). 
+Then,
+\begin{equation*}
+    \mathbb{P}(T_2\geq t_0)\geq\mathbb{P}\left( \max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} M_{i\ell}^{t_0} \leq \frac{\varepsilon}{\gamma\mathsf{d}(\mathcal{K})} \right) = 1.
+\end{equation*}
+(Recall the definition of $M_{i\ell}^{t}$ in \eqref{eq: Mit}.)
+Fix \( \alpha_0 \coloneqq \left\lfloor \varepsilon(2\gamma\mathsf{d}(\mathcal{K}))^{-1} \right\rfloor\), and recall that \( \varepsilon(\gamma\mathsf{d}(\mathcal{K}))^{-1} \geq 2 \). We estimate
+\begin{align} \label{eq: union.bound}
+    \mathbb{P}\left( \underbrace{\max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} M_{i\ell}^{t_0} \leq \alpha_0}_{\coloneqq\Omega_0} \right)
+    &= \mathbb{P}\left( \bigcap_{\ell\in\llbracket 1,\kappa\rrbracket}\bigcap_{i\in\llbracket 1,\mu_\ell\rrbracket} \left\{ M_{i\ell}^{t_0} \leq \alpha_0 \right\} \right) \\
+    &= 1 - \mathbb{P}\left( \bigcup_{\ell\in\llbracket 1,\kappa\rrbracket}\bigcup_{i\in\llbracket 1,\mu_\ell\rrbracket} \left\{ M_{i\ell}^{t_0} > \alpha_0 \right\} \right) \nonumber \\
+    &\geq 1 - \sum_{\ell \in \llbracket 1, k \rrbracket} \sum_{i \in \llbracket 1,\mu_\ell\rrbracket} \left( 1 - \mathbb{P}\left( M_{i\ell}^{t_0} \leq \alpha_0 \right) \right). \nonumber
+\end{align}
+Note that by the definition of \( t_0 \), we have
+\[
+\mathbb{P}\left( \bigcap_{\ell\in\llbracket 1,\kappa\rrbracket}\bigcap_{i\in\llbracket 1,\mu_\ell\rrbracket} \left\{ x_{i\ell}^{t_0} \in \mathfrak{B}_\ell(\varepsilon) \right\} \right) = 1.
+\]
+Therefore, by \Cref{cl: stochastic.dominance}, and arguing as in Step 2 of the proof of \Cref{lem: first.phase}, we obtain (using a Chernoff-type bound \eqref{eq: shanov.entropy.ineq}):
+\begin{align*}
+    \mathbb{P}\left( M_{i\ell}^{t_0} \leq \alpha_0 \right)
+    \geq 1 - \left( \frac{t_0 p}{\alpha_0} \right)^{\alpha_0}
+    =: 1 - \xi_0
+\end{align*}
+where $p$ is the upper bound of $1-p_{(i\ell)\to\ell}^t$ in \Cref{cl: group.cluster.bound}. 
+Therefore, going back to \eqref{eq: union.bound}, we find
+\begin{equation}\label{eq: binomial.2}
+\mathbb{P}\left(\max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} M_{i\ell}^{t_0} \leq \alpha_0 \right) \geq 1 - n \xi_0 =: \eta_0.
+\end{equation}
+It follows that
+\begin{equation*}
+    \mathbb{P}\left( \left\{ \max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} \dist\left( x_{i\ell}^{t_0}, \partial \mathfrak{B}_\ell(\varepsilon) \right) \leq \varepsilon - \alpha_0\gamma\mathsf{d}(\mathcal{K}) \right\} \right) \geq \eta_0.
+\end{equation*}
+Now, set \( t_1 \coloneqq \left\lfloor \varepsilon(2\gamma\mathsf{d}(\mathcal{K}))^{-1} \right\rfloor \). Then,
+\begin{equation*}
+    \mathbb{P}\left( \bigcap_{\ell\in\llbracket 1,\kappa\rrbracket}\bigcap_{i\in\llbracket 1,\mu_\ell\rrbracket} \left\{ x_{i\ell}^{t_0 + t_1} \in \mathfrak{B}_\ell(\varepsilon) \right\} \, \Big|  \,\Omega_0 \right) = 1.
+\end{equation*}
+Much like what is done for \eqref{eq: binomial.2}, we find
+\begin{align*}
+    &\mathbb{P}\left(T_2\geq t_0+t_1\, |\, \Omega_0\right)\\ 
+    &\geq\mathbb{P}\left( \max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} M_{i\ell}^{t_0 + t_1} \leq \alpha_0 \,\Bigg|\, \bigcap_{\ell\in\llbracket 1,\kappa\rrbracket}\bigcap_{i\in\llbracket 1,\mu_\ell\rrbracket} \left\{ x_{i\ell}^{t_0 + t_1} \in \mathfrak{B}_\ell(\varepsilon) \right\} \right)\\
+    &\geq 1 - n \left( \frac{(t_0 + t_1)p}{\alpha_0} \right)^{\alpha_0} =: 1 - n \xi_1 =: \eta_1.
+\end{align*}
+Therefore,
+\begin{equation*}
+    \mathbb{P}\left( \underbrace{ \max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} M_{i\ell}^{t_0 + t_1} \leq \alpha_0 }_{\coloneqq \Omega_1} \right) \geq \eta_0 \eta_1.
+\end{equation*}
+This again implies
+\begin{equation*}
+    \mathbb{P}\left( \bigcap_{\ell\in\llbracket 1,\kappa\rrbracket}\bigcap_{i\in\llbracket 1,\mu_\ell\rrbracket} \left\{ x_{i\ell}^{t_0 + 2t_1} \in \mathfrak{B}_\ell(\varepsilon) \right\}\, \Big| \,\Omega_1 \right) = 1.
+\end{equation*}
+We can repeat this procedure to obtain
+\begin{equation*}
+    \mathbb{P}\left(T_2\geq t_0+Lt_1\right)\geq \mathbb{P}\left( \max_{\substack{i\in\llbracket1,\mu_\ell\rrbracket\\ \ell\in\llbracket 1,\kappa\rrbracket}} M_{i\ell}^{t_0 + L t_1} \leq \alpha_0 \right)
+    \geq \prod_{j=0}^L \eta_j,
+\end{equation*}
+where
+\begin{equation*}
+    \eta_j = 1 - n \left( \frac{(t_0 + j t_1)p}{\alpha_0} \right)^{\alpha_0}.
+\end{equation*}
+Now fix \( t > 1 \). Recalling that \( t_1 = \left\lfloor \varepsilon(2\gamma\mathsf{d}(\mathcal{K}))^{-1}\right\rfloor \) and \( t_0 = \left\lfloor \varepsilon(\gamma\mathsf{d}(\mathcal{K}))^{-1} \right\rfloor \), we choose the smallest integer \( L \geq1 \) such that
+\begin{equation*}
+    t \leq t_0 + L t_1,
+\end{equation*}
+namely
+\begin{equation*}
+    L = \left\lceil \frac{ t - \left\lfloor \frac{\varepsilon}{\gamma\mathsf{d}(\mathcal{K})} \right\rfloor }{ \left\lfloor \frac{\varepsilon}{2\gamma\mathsf{d}(\mathcal{K})} \right\rfloor } \right\rceil.
+\end{equation*}
+To estimate the final probability, we upper bound \( L \) by
+\begin{equation*}
+    L \leq \frac{2 \gamma\mathsf{d}(\mathcal{K})}{\varepsilon} t.
+\end{equation*}
+Hence,
+\begin{align*}
+    \prod_{j=0}^L \eta_j
+    &= \prod_{j=0}^L \left( 1 - n \left( \frac{(t_0 + j t_1)p}{\alpha_0} \right)^{\alpha_0} \right) \\
+    &\geq \left( 1 - n \left( \frac{(t_0 + L t_1)p}{\alpha_0} \right)^{\alpha_0} \right)^L \\
+    &\geq 1 - L n \left( \frac{(t_0 + L t_1)p}{\alpha_0} \right)^{\alpha_0}
+    + O\left( \left( n \left( \frac{(t_0 + L t_1)p}{\alpha_0} \right)^{\alpha_0} \right)^2 \right) \\
+    &= 1 - \exp\left(
+        \log L + \log n
+        + \alpha_0 \log\left( \frac{t_0 + L t_1}{\alpha_0} \right)
+        + \alpha_0 \log p
+    \right)
+    + O(f(p)^2),
+\end{align*}
+where
+\[
+f(p) \coloneqq n \left( \frac{(t_0 + L t_1)p}{\alpha_0} \right)^{\alpha_0}.
+\]
+All in all,
+\begin{equation*}
+   \mathbb{P}(T_2\geq t)\geq 1-\exp\left(
+        \log L  + \log n 
+        + \alpha_0 \log\left( \frac{t_0 + L t_1}{\alpha_0} \right)
+        + \alpha_0 \log p +O(1)
+    \right)
+\end{equation*}
+where $p$ is the upper bound of $1-p_{(i\ell)\to \ell}^t$ in \Cref{cl: group.cluster.bound}. This concludes the proof.\qed
+
+            
+\begin{comment}
+\subsection{Proof of \Cref{lem: process.to.ODE}}
+
+\begin{proof}[Proof of \Cref{lem: process.to.ODE}]
+
+Note that 
+\begin{equation*}
+\mathbb{E}\left[x_{h,\beta,i}^{\lceil\frac{t}{h}\rceil+1}\bigg| \left\{x_{h,\beta,j}^{\lceil\frac{t}{h}\rceil}\right\}_{j\in\llbracket 1, n\rrbracket}\right]= (1-\gamma)x_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}+h\sum_{j=1}^n \frac{e^{\beta \langle Bx_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}, x_{h,\beta,j}^{\lceil\frac{t}{h}\rceil} \rangle} x_{h,\beta,j}^{\lceil\frac{t}{h}\rceil}}{\displaystyle \sum_{i=1}^n e^{\beta \langle Bx_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}, x_{h,\beta,j}^{\lceil\frac{t}{h}\rceil}\rangle}},
+\end{equation*}
+which coincides with the forward Euler approximation of \eqref{eq: softmax.process}. 
+Consider
+\begin{equation}\label{eq: same.expectation}
+    y_{h,\beta,i}^{\lceil\frac{t}{h}\rceil+1}= (1-h)y_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}+h\sum_{j=1}^n\frac{e^{\beta \langle By_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}, y_{h,\beta,j}^{\lceil\frac{t}{h}\rceil} \rangle}y_{h,\beta,j}^{\lceil\frac{t}{h}\rceil}}{\displaystyle \sum_{i=1}^n e^{\beta \langle By_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}, y_{h,\beta,j}^{\lceil\frac{t}{h}\rceil}\rangle} }
+\end{equation}
+To ease notation, denote $x^t\coloneqq x_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}$, $y^t\coloneqq y_{h,\beta,i}^{\lceil\frac{t}{h}\rceil}$ and for $z\in (\mathbb{R}^{d})^n$, denote
+\begin{equation*}
+    (f(z))_i=\frac{\displaystyle \sum_{j=1}^n e^{\beta\langle B z_i,z_j\rangle}z_j}{\displaystyle \sum_{j=1}^n e^{\beta\langle B z_i,z_j\rangle}}.
+\end{equation*}
+Additionally, we denote by $g(z,\xi)$ the random variable depending on $z$ with law \eqref{eq: softmax.process}. For $\eta^t\coloneqq y^t-x^t$,
+\begin{equation*}
+    \eta^{t+1}=\eta^t+h\left(f(y^t)-f(x^t)\right)+h (f(x^t)-g(x^t,\xi^t)).
+\end{equation*}
+Using \eqref{eq: same.expectation}, we find
+\begin{align*}
+    \mathbb{E}\left[\|\eta^{t+1}\|^2\right]
+    &\leq (1+hL_f)\mathbb{E}\left[\|\eta^{t}\|^2\right]
+    + h\mathbb{E}\left[ \|f(x^t)-g(x^t,\xi^t)\|^2 \right]\\
+    &=(1+hL_f)\mathbb{E}\left[\|\eta^{t}\|^2\right]
+    + h\mathbb{E}\left[ \|g(x^t,\xi^t)\|^2 \right]\\
+    &\leq (1+hL_f)\mathbb{E}\left[\|\eta^{t}\|^2\right]
+    + h\mathsf{d}(\mathcal{K}) ^2,
+\end{align*}
+where $L_f$ is the Lipschitz constant of $f$. We conclude by virtue of the discrete Gr\"onwall inequality.
+\end{proof}    
+\end{comment}            
+
+            
+
+
+
+
+
+\bibliographystyle{alpha}
+\bibliography{refs}
+
+
+	\bigskip
+
+\begin{minipage}[t]{.5\textwidth}
+{\footnotesize{\bf Borjan Geshkovski}\par
+  Inria \&
+  Laboratoire Jacques-Louis Lions\par
+  Sorbonne Université\par
+  4 Place Jussieu\par
+  75005 Paris, France\par
+ \par
+  e-mail: \href{mailto:borjan@mit.edu}{\textcolor{blue}{\scriptsize borjan.geshkovski@inria.fr}}
+  }
+\end{minipage}
+% This must go next to `\end{minipage}`
+\begin{minipage}[t]{.5\textwidth}
+  {\footnotesize{\bf Domènec Ruiz-Balet}\par
+  CEREMADE, UMR CNRS 7534\par
+  Université Paris-Dauphine, Université PSL\par
+  Pl. du Maréchal de Lattre de Tassigny\par
+  75016 Paris, France\par
+ \par
+  e-mail: \href{mailto:blank}{\textcolor{blue}{\scriptsize domenec.ruiz-i-balet@dauphine.psl.eu}}
+  }
+\end{minipage}
+
+\vspace{1em}
+
+\begin{center}
+\begin{minipage}[t]{.45\textwidth}
+  {\footnotesize{\bf Albert Alcalde}\par
+  FAU DCN-AvH\par
+  Department of Mathematics\par
+  Friedrich--Alexander--Universit\"at\par
+  Erlangen--N\"urnberg\par
+  Cauerstrasse 11\par
+  91058 Erlangen, Germany\par
+  \par
+  e-mail: \href{mailto:albert.alcalde@fau.de}{\textcolor{blue}{\scriptsize albert.alcalde@fau.de}}
+  }
+\end{minipage}
+\end{center}
+%
+
+
+
+
+
+
+\end{document}
+
+%------------------------------------------------------------------------------
+% End of journal.tex
+%------------------------------------------------------------------------------
+

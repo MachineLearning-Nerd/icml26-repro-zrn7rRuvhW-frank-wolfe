@@ -1,0 +1,161 @@
+{
+  "schema": "icml-reproduction-claim-ledger/v1",
+  "paper": {
+    "title": "Attention's forward pass and Frank-Wolfe",
+    "authors": [
+      "Albert Alcalde",
+      "Borjan Geshkovski",
+      "Domènec Ruiz-Balet"
+    ],
+    "arxiv_id": "2508.09628",
+    "arxiv_version": "v1",
+    "openreview_id": "zrn7rRuvhW",
+    "official_code_repository": "https://github.com/borjanG/2025-transformers-frank-wolfe",
+    "official_code_commit": "2107c4b5bae6614478150aba915252674bc796de"
+  },
+  "protocol": {
+    "implementation": "Independent NumPy implementation in repro/src",
+    "compute": "local CPU only",
+    "gpu_used": false,
+    "paid_api_used": false,
+    "automatic_claim_count": 3,
+    "supporting_audit_count": 2,
+    "scope": "Theorem assumptions and explicit finite experiment grids only"
+  },
+  "claims": [
+    {
+      "id": "C1",
+      "paper_claim": "In the hardmax zero-temperature regime with symmetric negative-semidefinite interaction, self-attention is a Frank-Wolfe step for a quadratic objective, with the stated convergence-rate bound.",
+      "paper_anchor": "v1 TeX Section 3, Theorem 3.1; main.tex lines 375-401",
+      "code_path": [
+        "repro/src/dynamics.py:hardmax_step",
+        "repro/src/dynamics.py:fw_step",
+        "repro/src/run_reproduction.py:run_generic_and_fw"
+      ],
+      "evidence": [
+        "outputs/full/hardmax_fw_identity.csv",
+        "outputs/full/negative_fw_rate_bounds.csv",
+        "outputs/full/summary.json",
+        "outputs/full/negative_fw_evidence.png"
+      ],
+      "observed": {
+        "identity_configurations": 72,
+        "identity_leader_mismatches": 0,
+        "maximum_identity_residual": 0.0,
+        "rate_runs": 40,
+        "rate_inequalities_checked": 57600,
+        "rate_runs_passing": 40
+      },
+      "status": "VERIFIED_SCOPED",
+      "limitations": "The finite grid does not prove the theorem; the negative-semidefinite and symmetry assumptions are required."
+    },
+    {
+      "id": "C2",
+      "paper_claim": "For positive-definite interaction, strict cells are invariant, equal-B-norm vertices produce B-norm Voronoi cells, and trajectories converge to their cell vertices with the stated product rate.",
+      "paper_anchor": "v1 TeX Section 4, Theorem 4.2 and Proposition 4.5; main.tex lines 405-565",
+      "code_path": [
+        "repro/src/dynamics.py:cell_indices",
+        "repro/src/dynamics.py:b_voronoi_indices",
+        "repro/src/run_reproduction.py:run_positive_geometry_and_dynamics"
+      ],
+      "evidence": [
+        "outputs/full/positive_geometry.csv",
+        "outputs/full/positive_dynamics.csv",
+        "outputs/full/positive_trajectories.csv",
+        "outputs/full/positive_vertex_convergence.png",
+        "outputs/full/summary.json"
+      ],
+      "observed": {
+        "geometries": 4,
+        "voronoi_points_tested": 1600,
+        "cell_voronoi_mismatches": 0,
+        "constant_schedule_runs": 12,
+        "constant_runs_with_no_cell_changes": 12,
+        "superexponential_schedule_runs": 8,
+        "superexponential_runs_with_no_cell_changes": 8
+      },
+      "status": "VERIFIED_SCOPED",
+      "limitations": "The super-exponential fit is reported only for schedules such as gamma_t = 1 - exp(-a(t+1)); the paper's general statement is at least exponential."
+    },
+    {
+      "id": "C3",
+      "paper_claim": "At finite inverse temperature, interior particles reach near-vertex configurations quickly and remain in a metastable neighborhood for a time that grows exponentially with beta before eventual collapse.",
+      "paper_anchor": "v1 TeX Section 5, Theorems 5.2 and 5.4; main.tex lines 723-908",
+      "code_path": [
+        "repro/src/dynamics.py:stochastic_attention_step",
+        "repro/src/run_reproduction.py:run_finite_beta"
+      ],
+      "evidence": [
+        "outputs/full/finite_beta_early_phase.csv",
+        "outputs/full/finite_beta_residence.csv",
+        "outputs/full/finite_beta_direct_chain.csv",
+        "outputs/full/finite_beta_gamma_epsilon_grid.csv",
+        "outputs/full/finite_beta_collapse.csv",
+        "outputs/full/summary.json",
+        "outputs/full/finite_beta_metastability.png",
+        "outputs/full/finite_beta_eventual_collapse.png"
+      ],
+      "observed": {
+        "early_phase_config_seed_rows": 84,
+        "minimum_high_beta_success_fraction": 0.921875,
+        "mean_high_beta_success_fraction": 0.9781901041666666,
+        "residence_samples": 417792,
+        "regular_3_slope": 1.4580872501541284,
+        "regular_3_r_squared": 0.9996592147692571,
+        "regular_4_slope": 0.9762769760950102,
+        "regular_4_r_squared": 0.9992088835626255,
+        "direct_chain_checks": 6
+      },
+      "status": "VERIFIED_SCOPED",
+      "limitations": "The result is restricted to the paper-compatible regular-polytope, B=I, stochastic SA_P protocol and the committed beta/seed/grid choices."
+    },
+    {
+      "id": "C4",
+      "paper_claim": "Under strict-cell assumptions, the associated hardmax ODE is well-posed and continuous with respect to initial data.",
+      "paper_anchor": "v1 TeX Section 4, Theorem 4.8; main.tex lines 695-719",
+      "code_path": [
+        "repro/src/run_reproduction.py:run_ode_and_ties",
+        "repro/tests/test_reproduction.py:test_ode_closed_solution_stays_in_cell"
+      ],
+      "evidence": [
+        "outputs/full/ode_wellposedness_checks.csv",
+        "outputs/full/ode_tie_boundary_cases.csv",
+        "outputs/full/summary.json"
+      ],
+      "observed": {
+        "geometries": 4,
+        "continuity_checks": 20,
+        "continuity_target_changes": 0,
+        "minimum_euler_order": 1.0105562123958624,
+        "minimum_euler_fit_r_squared": 0.9999844939323261
+      },
+      "status": "NUMERICALLY_SUPPORTED",
+      "limitations": "Finite numerical continuity and convergence checks cannot prove the theorem or uniqueness."
+    },
+    {
+      "id": "C5",
+      "paper_claim": "Generic configurations have singleton argmax cells, and step sizes in (0,1) preserve the convex-hull range while excluded step sizes need not.",
+      "paper_anchor": "v1 TeX Section 2, Lemmas 2.1 and 2.2; main.tex lines 281-373",
+      "code_path": [
+        "repro/src/run_reproduction.py:run_generic_and_fw",
+        "repro/tests/test_reproduction.py:test_boundary_tie_is_not_singleton",
+        "repro/tests/test_reproduction.py:test_convex_hull_range_and_failure"
+      ],
+      "evidence": [
+        "outputs/full/generic_argmax_trials.csv",
+        "outputs/full/boundary_cases.csv",
+        "outputs/full/summary.json"
+      ],
+      "observed": {
+        "generic_trials": 32,
+        "generic_trials_all_unique": 32,
+        "valid_gamma_hull_checks": 3,
+        "valid_gamma_hull_checks_passing": 3,
+        "out_of_range_gamma_checks": 2,
+        "out_of_range_gamma_hull_failures": 2
+      },
+      "status": "VERIFIED_WITH_CONTROLS",
+      "limitations": "The genericity result is sampled evidence; tie configurations are intentionally outside the singleton assumption."
+    }
+  ]
+}

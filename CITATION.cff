@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "If you use this reproduction or its evidence bundle, please cite the paper and this repository."
+title: "ICML 2026 — Attention's Forward Pass and Frank-Wolfe Reproduction"
+type: software
+authors:
+  - name: MachineLearning-Nerd
+repository-code: "https://github.com/MachineLearning-Nerd/icml26-attention-frank-wolfe"
+url: "https://github.com/MachineLearning-Nerd/icml26-attention-frank-wolfe"
+date-released: 2026-08-16
+version: "audited snapshot"
+preferred-citation:
+  type: proceedings
+  title: "Attention's forward pass and Frank-Wolfe"
+  authors:
+    - family-names: Alcalde
+      given-names: Albert
+    - family-names: Geshkovski
+      given-names: Borjan
+    - family-names: Ruiz-Balet
+      given-names: Domènec
+  collection-title: "Proceedings of the Forty-third International Conference on Machine Learning"
+  year: 2026
+  eprint: "2508.09628"
+  url: "https://arxiv.org/abs/2508.09628"

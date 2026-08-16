@@ -1,0 +1,84 @@
+{
+  "schema": "icml-reproduction-source-audit/v1",
+  "paper": {
+    "title": "Attention's forward pass and Frank-Wolfe",
+    "authors": [
+      "Albert Alcalde",
+      "Borjan Geshkovski",
+      "Domènec Ruiz-Balet"
+    ],
+    "arxiv_id": "2508.09628",
+    "arxiv_version": "v1",
+    "openreview_id": "zrn7rRuvhW",
+    "pdf_path": "paper_2508.09628.pdf",
+    "pdf_sha256": "15557c6b4d78f3242649cc7896a71dd0dc078c68be0f1da8df56f9ca8e8b91b5",
+    "source_tar_path": "source/arxiv/2508.09628.tar",
+    "source_tar_sha256": "9d4482cb592eb1a7622508e7134ea5697c727cc61270bf108b09e99282b09f9b",
+    "main_tex_path": "source/arxiv/main.tex",
+    "main_tex_sha256": "84fc972b95015217ba6738618f213f8e2bde186d4b84d3f551bbb1b17ec32a1b",
+    "pdf_pages": 24
+  },
+  "official_code": {
+    "repository": "borjanG/2025-transformers-frank-wolfe",
+    "url": "https://github.com/borjanG/2025-transformers-frank-wolfe",
+    "commit": "2107c4b5bae6614478150aba915252674bc796de",
+    "commit_author": "Albert Alcalde <152639185+albertalcalde@users.noreply.github.com>",
+    "commit_message": "Revision Commit",
+    "observed_files": [
+      "README.md",
+      "numerics.py",
+      "cells.py",
+      "quadratic.py",
+      "interior-erosion.py"
+    ],
+    "deterministic_expected_attention_present": true,
+    "categorical_markov_chain_present": false,
+    "independent_reproduction_note": "The committed repro/src implementation does not import the official repository; it independently implements hardmax, Frank-Wolfe, Voronoi, ODE, and categorical SA_P checks."
+  },
+  "source_anchors": {
+    "metadata_and_abstract": {
+      "main_tex_lines": "116-148",
+      "role": "Title, authors, abstract, and keywords"
+    },
+    "contributions": {
+      "main_tex_lines": "192-222",
+      "role": "Paper roadmap for negative-definite, positive-definite, ODE, and finite-beta results"
+    },
+    "singleton_argmax": {
+      "main_tex_lines": "281-305",
+      "role": "Lemma 2.1 generic singleton argmax"
+    },
+    "convex_hull_shrinkage": {
+      "main_tex_lines": "344-373",
+      "role": "Lemma 2.2 hull shrinkage"
+    },
+    "negative_frank_wolfe": {
+      "main_tex_lines": "375-401",
+      "role": "Section 3 and Theorem 3.1"
+    },
+    "positive_definite_convergence": {
+      "main_tex_lines": "405-459",
+      "role": "Section 4 and Theorem 4.2"
+    },
+    "voronoi_cells": {
+      "main_tex_lines": "529-565",
+      "role": "Proposition 4.5 and B-norm Voronoi identity"
+    },
+    "ode_wellposedness": {
+      "main_tex_lines": "695-719",
+      "role": "Theorem 4.8"
+    },
+    "finite_beta_setup": {
+      "main_tex_lines": "723-805",
+      "role": "Soft attention, Markov-chain setup, and geometric conditions"
+    },
+    "finite_beta_clustering": {
+      "main_tex_lines": "806-874",
+      "role": "Theorem 5.2 first-phase clustering"
+    },
+    "finite_beta_metastability": {
+      "main_tex_lines": "876-908",
+      "role": "Theorem 5.4 metastability and exponential horizon"
+    }
+  }
+}

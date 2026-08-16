@@ -1,14 +1,30 @@
-# STATUS — Attention's Forward Pass and Frank–Wolfe
+# STATUS — Attention's Forward Pass and Frank-Wolfe
 
-**OpenReview:** `zrn7rRuvhW` · **State:** under verdict · **Updated:** 2026-07-16
+Paper: arXiv 2508.09628v1 · OpenReview zrn7rRuvhW
+Repository: MachineLearning-Nerd/icml26-attention-frank-wolfe
+Updated: 2026-08-16
 
-**Space:** https://huggingface.co/spaces/DineshAI/zrn7rRuvhW  
-**Space commit:** `2cfd3003c5c52137a3831f673640d8c130f8e894`  
-**GitHub:** https://github.com/MachineLearning-Nerd/icml26-repro-zrn7rRuvhW-frank-wolfe
+Historical repository: icml26-repro-zrn7rRuvhW-frank-wolfe
+Author code: borjanG/2025-transformers-frank-wolfe at
+2107c4b5bae6614478150aba915252674bc796de
 
-Official code is pinned at `2107c4b`; paper source archive hash is
-`9d4482cb592eb1a7622508e7134ea5697c727cc61270bf108b09e99282b09f9b`.
-Full CPU run completed in 28.7 seconds: all three automatic claims GO. Claim 1
-has 0/72 identity mismatches and 57,600/57,600 inequalities passing; Claim 2
-has 0/1,600 Voronoi mismatches; Claim 3 uses 417,792 residence samples with
-R² > .999 exponential fits. Ten tests pass. Published and awaiting verdict.
+The committed CPU evidence bundle records all three automatic claims as GO
+within explicit theorem-compatible grids. The additional ODE and genericity
+audits are numerical/supporting checks with their limitations documented in
+claims.json and CLAIM_EVIDENCE.md.
+
+Recorded evidence:
+
+- C1: 0/72 hardmax/Frank-Wolfe leader mismatches, zero update residual, and
+  57,600/57,600 rate inequalities passing.
+- C2: 0/1,600 Voronoi cell mismatches; 12/12 constant-schedule and 8/8
+  special-schedule trajectories retain their cells.
+- C3: 417,792 residence samples; high-beta first-phase success from 92.2% to
+  97.8%; regular-3 and regular-4 exponential fits with R² above 0.999.
+- C4/C5: 20 ODE continuity checks and explicit genericity/step-size boundary
+  controls.
+
+The full recorded run was local CPU-only, used no paid API or GPU, and took
+28.69 seconds. verify_final.py checks the paper identity, output metrics,
+source hashes, evidence manifest, documentation surface, branch names, and
+commit attribution.
